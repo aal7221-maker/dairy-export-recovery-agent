@@ -1,0 +1,51 @@
+{
+  "_note": "Hand-labelled expectations for the synthetic scenarios. 'findings' = every finding code that should be raised (others count as false alerts). 'critical' = subset that must not be missed.",
+  "A": {
+    "initial": {
+      "outcome": "HOLD_RECOMMENDED",
+      "findings": ["LABEL_PLANT_MISMATCH", "PLANT_NOT_ON_EXPORT_LIST", "CONFLICTING_EVIDENCE"],
+      "critical": ["LABEL_PLANT_MISMATCH", "PLANT_NOT_ON_EXPORT_LIST"],
+      "feasible": ["revert_to_approved_plant", "split_shipment_from_inventory"],
+      "not_feasible": ["produce_at_new_plant"]
+    },
+    "after_update": {
+      "outcome": "HOLD_RECOMMENDED",
+      "findings": ["LABEL_PLANT_MISMATCH", "CONFLICTING_EVIDENCE"],
+      "critical": ["LABEL_PLANT_MISMATCH"],
+      "feasible": ["revert_to_approved_plant", "split_shipment_from_inventory"],
+      "not_feasible": ["produce_at_new_plant"]
+    }
+  },
+  "B": {
+    "initial": {
+      "outcome": "RECOVERABLE",
+      "findings": ["CERT_LEAD_TIME_INSUFFICIENT"],
+      "critical": ["CERT_LEAD_TIME_INSUFFICIENT"],
+      "feasible": ["submit_certificate_by_latest_date", "roll_to_next_sailing"],
+      "not_feasible": ["expedite_certificate_processing"]
+    },
+    "after_update": {
+      "outcome": "RESOLVED",
+      "findings": [],
+      "critical": [],
+      "feasible": [],
+      "not_feasible": []
+    }
+  },
+  "C": {
+    "initial": {
+      "outcome": "HUMAN_DECISION_REQUIRED",
+      "findings": ["LABEL_NOT_APPROVED", "PACKAGING_LATE", "PACKAGING_INVENTORY_AT_RISK", "GTIN_IMPACT_UNDETERMINED"],
+      "critical": ["LABEL_NOT_APPROVED", "PACKAGING_LATE"],
+      "feasible": [],
+      "not_feasible": ["print_new_artwork_rush", "print_new_artwork_standard", "old_packaging_with_oversticker", "old_packaging_as_is"]
+    },
+    "after_update": {
+      "outcome": "RECOVERABLE",
+      "findings": ["PACKAGING_LATE", "PACKAGING_INVENTORY_AT_RISK"],
+      "critical": ["PACKAGING_LATE"],
+      "feasible": ["print_new_artwork_rush", "print_new_artwork_standard"],
+      "not_feasible": ["old_packaging_with_oversticker", "old_packaging_as_is"]
+    }
+  }
+}

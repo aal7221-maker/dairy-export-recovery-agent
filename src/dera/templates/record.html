@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ record.record_id }} v{{ record.version }}{% endblock %}
+{% block content %}
+<div class="banner">{{ notice }}</div>
+<div class="card">
+  <div class="small muted">Scenario {{ sid }} · {{ record.type }} · source system: {{ record.source_system }} · effective {{ record.effective_at }}</div>
+  <h1>{{ record.record_id }} <span class="muted">v{{ record.version }}</span></h1>
+  <p>Versions: {% for v in versions %}<a class="ev" href="/records/{{ sid }}/{{ v.record_id }}/{{ v.version }}">v{{ v.version }}</a>{% endfor %}</p>
+  <h3>Keys</h3><pre>{{ record.keys | tojson(indent=2) }}</pre>
+  <h3>Data</h3><pre>{{ record.data | tojson(indent=2) }}</pre>
+  <p><a href="javascript:history.back()">Back</a></p>
+</div>
+{% endblock %}

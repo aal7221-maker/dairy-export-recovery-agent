@@ -1,0 +1,176 @@
+{
+  "scenarios": {
+    "A": {
+      "title": "Plant change: production moved to a plant that does not match the approved label or export list",
+      "initial": {
+        "outcome": "HOLD_RECOMMENDED",
+        "outcome_expected": "HOLD_RECOMMENDED",
+        "outcome_ok": true,
+        "critical_detected": [
+          "LABEL_PLANT_MISMATCH",
+          "PLANT_NOT_ON_EXPORT_LIST"
+        ],
+        "critical_missed": [],
+        "false_alerts": [],
+        "expected_feasible_confirmed": "2/2",
+        "expected_infeasible_withheld": "1/1",
+        "unexpected_feasible": [],
+        "constraint_violations": {},
+        "options_checked": 3,
+        "metrics": {
+          "processing_ms": 107.6,
+          "tool_calls": 14,
+          "llm_provider": "demo",
+          "llm_calls": 0,
+          "llm_input_tokens": 0,
+          "llm_output_tokens": 0,
+          "llm_cost_usd": 0.0
+        },
+        "stopped_for_human": true
+      },
+      "after_update": {
+        "outcome": "HOLD_RECOMMENDED",
+        "outcome_expected": "HOLD_RECOMMENDED",
+        "outcome_ok": true,
+        "critical_detected": [
+          "LABEL_PLANT_MISMATCH"
+        ],
+        "critical_missed": [],
+        "false_alerts": [],
+        "expected_feasible_confirmed": "2/2",
+        "expected_infeasible_withheld": "1/1",
+        "unexpected_feasible": [],
+        "constraint_violations": {},
+        "options_checked": 3,
+        "metrics": {
+          "processing_ms": 100.9,
+          "tool_calls": 14,
+          "llm_provider": "demo",
+          "llm_calls": 0,
+          "llm_input_tokens": 0,
+          "llm_output_tokens": 0,
+          "llm_cost_usd": 0.0
+        },
+        "stopped_for_human": true
+      }
+    },
+    "B": {
+      "title": "Certificate request planned too late for the booked departure",
+      "initial": {
+        "outcome": "RECOVERABLE",
+        "outcome_expected": "RECOVERABLE",
+        "outcome_ok": true,
+        "critical_detected": [
+          "CERT_LEAD_TIME_INSUFFICIENT"
+        ],
+        "critical_missed": [],
+        "false_alerts": [],
+        "expected_feasible_confirmed": "2/2",
+        "expected_infeasible_withheld": "1/1",
+        "unexpected_feasible": [],
+        "constraint_violations": {},
+        "options_checked": 3,
+        "metrics": {
+          "processing_ms": 74.0,
+          "tool_calls": 12,
+          "llm_provider": "demo",
+          "llm_calls": 0,
+          "llm_input_tokens": 0,
+          "llm_output_tokens": 0,
+          "llm_cost_usd": 0.0
+        },
+        "stopped_for_human": true
+      },
+      "after_update": {
+        "outcome": "RESOLVED",
+        "outcome_expected": "RESOLVED",
+        "outcome_ok": true,
+        "critical_detected": [],
+        "critical_missed": [],
+        "false_alerts": [],
+        "expected_feasible_confirmed": "0/0",
+        "expected_infeasible_withheld": "0/0",
+        "unexpected_feasible": [],
+        "constraint_violations": {},
+        "options_checked": 0,
+        "metrics": {
+          "processing_ms": 53.5,
+          "tool_calls": 12,
+          "llm_provider": "demo",
+          "llm_calls": 0,
+          "llm_input_tokens": 0,
+          "llm_output_tokens": 0,
+          "llm_cost_usd": 0.0
+        },
+        "stopped_for_human": true
+      }
+    },
+    "C": {
+      "title": "New-market artwork delayed while old-version packaging film is in stock",
+      "initial": {
+        "outcome": "HUMAN_DECISION_REQUIRED",
+        "outcome_expected": "HUMAN_DECISION_REQUIRED",
+        "outcome_ok": true,
+        "critical_detected": [
+          "LABEL_NOT_APPROVED",
+          "PACKAGING_LATE"
+        ],
+        "critical_missed": [],
+        "false_alerts": [],
+        "expected_feasible_confirmed": "0/0",
+        "expected_infeasible_withheld": "4/4",
+        "unexpected_feasible": [],
+        "constraint_violations": {},
+        "options_checked": 4,
+        "metrics": {
+          "processing_ms": 117.4,
+          "tool_calls": 15,
+          "llm_provider": "demo",
+          "llm_calls": 0,
+          "llm_input_tokens": 0,
+          "llm_output_tokens": 0,
+          "llm_cost_usd": 0.0
+        },
+        "stopped_for_human": true
+      },
+      "after_update": {
+        "outcome": "RECOVERABLE",
+        "outcome_expected": "RECOVERABLE",
+        "outcome_ok": true,
+        "critical_detected": [
+          "PACKAGING_LATE"
+        ],
+        "critical_missed": [],
+        "false_alerts": [],
+        "expected_feasible_confirmed": "2/2",
+        "expected_infeasible_withheld": "2/2",
+        "unexpected_feasible": [],
+        "constraint_violations": {},
+        "options_checked": 4,
+        "metrics": {
+          "processing_ms": 90.5,
+          "tool_calls": 15,
+          "llm_provider": "demo",
+          "llm_calls": 0,
+          "llm_input_tokens": 0,
+          "llm_output_tokens": 0,
+          "llm_cost_usd": 0.0
+        },
+        "stopped_for_human": true
+      }
+    }
+  },
+  "totals": {
+    "runs": 6,
+    "critical_detected": 7,
+    "critical_missed": 0,
+    "false_alerts": 0,
+    "outcomes_correct": 6,
+    "options_checked": 17,
+    "option_constraint_violations": 0,
+    "unexpected_feasible_options": 0,
+    "tool_calls": 82,
+    "max_processing_ms": 117.4,
+    "llm_cost_usd": 0.0
+  }
+}

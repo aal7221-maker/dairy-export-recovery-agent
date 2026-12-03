@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% macro evlinks(refs) -%}
+  {% for e in refs %}<a class="ev" href="/records/{{ run.scenario_id }}/{{ e.record_id }}/{{ e.version }}" title="{{ e.record_type }}">{{ e.record_id }} v{{ e.version }}{% if e.field %} · {{ e.field }}{% endif %}</a>{% endfor %}
+{%- endmacro %}
+{% block title %}{{ run.run_id }} · {{ r.outcome }}{% endblock %}
+{% block content %}
+<div class="banner">{{ r.synthetic_notice }}</div>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <div class="small muted">Scenario {{ run.scenario_id }} · {{ run.run_id }} · simulated date {{ run.sim_now }} · LLM: {{ run.llm_provider }}
+    {% if run.parent_run_id %} · re-check of <a href="/runs/{{ run.parent_run_id }}">{{ run.parent_run_id }}</a>{% endif %}</div>
+  <h1>{{ r.scenario_title }}</h1>
+  <p><span class="badge {{ r.outcome }}">{{ r.outcome }}</span> &nbsp; Status: <b>{{ run.status }}</b></p>
+  <p><b>Trigger:</b> {{ run.trigger.summary }} <span class="muted small">(received {{ run.trigger.received_at }})</span></p>
+  {% if r.recheck_diff %}
+  <p><b>Re-check result:</b> resolved {{ r.recheck_diff.resolved | join(", ") or "none" }}; still open
+    {{ r.recheck_diff.still_open | join(", ") or "none" }}; new {{ r.recheck_diff.new | join(", ") or "none" }}.</p>
+  {% endif %}
+  <h3>Agent explanation {% if run.llm_provider == "demo" %}<span class="small muted">(template from the deterministic demo provider)</span>{% endif %}</h3>
+  <p>{{ r.explanation }}</p>
+  <p class="small muted">{{ r.limits }}</p>
+</div>
+
+<div class="card">
+  <h2>Findings ({{ r.findings | length }})</h2>
+  {% if r.findings %}
+  <table>
+    <tr><th>Severity</th><th>Finding</th><th>Evidence (record · version · field)</th></tr>
+    {% for f in r.findings %}
+    <tr>
+      <td><span class="badge {{ f.severity }}">{{ f.severity }}</span>{% if f.hold %}<br><span class="small">hold</span>{% endif %}
+          {% if f.needs_human %}<br><span class="small muted">human review</span>{% endif %}</td>
+      <td><b>{{ f.code }}</b> · {{ f.title }}<br><span class="small">{{ f.detail }}</span>
+        {% for ref in f.references %}<br><a class="small" href="{{ ref }}" target="_blank" rel="noopener">{{ ref }}</a>{% endfor %}</td>
+      <td>{{ evlinks(f.evidence) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No open exceptions on current records.</p>{% endif %}
+  {% if r.missing_evidence %}<p class="error">Missing evidence: {{ r.missing_evidence | join(", ") }}</p>{% endif %}
+</div>
+
+{% if r.options %}
+<div class="card">
+  <h2>Recovery options for human review</h2>
+  <p class="small muted">Feasibility is computed from scenario lead times. <b>Conditional</b> = depends on a pending approval or unverified input;
+  <b>blocked</b> = depends on unverified eligibility, an unapproved label or an unavailable certificate; <b>unsupported</b> = proposed by
+  someone but not evidenced.</p>
+  <div class="grid">
+  {% for o in r.options %}
+    <div class="opt">
+      <span class="badge {{ o.feasibility }}">{{ o.feasibility }}</span> <code class="small">{{ o.option_id }}</code>
+      <h3 style="margin-top:6px">{{ o.title }}</h3>
+      <div class="small">{{ o.action }}</div>
+      <dl class="small">
+        <dt>Owner</dt><dd>{{ o.owner }}</dd>
+        <dt>Addresses</dt><dd>{{ o.addresses | join(", ") }}</dd>
+        <dt>Act by</dt><dd>{{ o.latest_action_date or "-" }}</dd>
+        <dt>Resulting departure</dt><dd>{{ o.resulting_etd or "-" }}{% if o.delay_days is not none %} ({{ o.delay_days }} days delay){% endif %}</dd>
+        <dt>Est. extra cost</dt><dd>{% if o.est_cost_usd is not none %}${{ "{:,.0f}".format(o.est_cost_usd) }}{% for k, v in o.cost_breakdown.items() %}<br><span class="muted">{{ k }}: ${{ "{:,.0f}".format(v) }}</span>{% endfor %}{% else %}not computable from data{% endif %}</dd>
+        {% if o.packaging_at_risk_usd is not none %}<dt>Packaging at risk</dt><dd>${{ "{:,.2f}".format(o.packaging_at_risk_usd) }}</dd>{% endif %}
+        <dt>Approvals needed</dt><dd>{% if o.approvals_required %}<ul class="tight">{% for a in o.approvals_required %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}-{% endif %}</dd>
+        {% if o.blockers %}<dt>Blockers</dt><dd><ul class="tight">{% for b in o.blockers %}<li>{{ b }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if o.conditions %}<dt>Conditions</dt><dd><ul class="tight">{% for c in o.conditions %}<li>{{ c }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if o.assumptions %}<dt>Assumptions</dt><dd><ul class="tight">{% for a in o.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if o.timeline %}<dt>Timeline</dt><dd>{% for k, v in o.timeline.items() %}{{ k }}: {{ v }}<br>{% endfor %}</dd>{% endif %}
+        <dt>Evidence</dt><dd>{{ evlinks(o.evidence) }}</dd>
+      </dl>
+    </div>
+  {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Human decision</h2>
+  {% for d in decisions %}
+    <p><b>{{ d.decided_by }}</b> ({{ d.role }}) · {{ d.decision }}{% if d.option_id %} → <code>{{ d.option_id }}</code>{% endif %} · {{ d.ts }}
+    {% if d.comment %}<br><span class="small">"{{ d.comment }}"</span>{% endif %}
+    {% if d.outstanding_approvals %}<br><span class="small">Approvals still outstanding: {{ d.outstanding_approvals | join("; ") }}</span>{% endif %}</p>
+  {% endfor %}
+  {% if run.status == "AWAITING_HUMAN_REVIEW" %}
+  <form method="post" action="/runs/{{ run.run_id }}/decision">
+    <div class="grid">
+      <label>Your name<input name="decided_by" required></label>
+      <label>Role<select name="role">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></label>
+      <label>Decision<select name="decision">{% for d in decision_types %}<option>{{ d }}</option>{% endfor %}</select></label>
+      <label>Option (if selecting one)<select name="option_id"><option value="">-</option>
+        {% for o in r.options %}<option value="{{ o.option_id }}">{{ o.option_id }} ({{ o.feasibility }})</option>{% endfor %}</select></label>
+    </div>
+    <label>Comment<textarea name="comment" rows="2"></textarea></label>
+    <p><button>Record decision</button> <span class="small muted">Recording a decision does not execute anything; owners act in their own systems.</span></p>
+  </form>
+  {% elif not decisions %}<p class="muted">No decision pending ({{ run.status }}).</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Monitoring</h2>
+  {% if children %}<p>Re-checked in: {% for c in children %}<a href="/runs/{{ c.run_id }}">{{ c.run_id }}</a> ({{ c.outcome }}) {% endfor %}</p>{% endif %}
+  {% if pending_update and not children %}
+    <form method="post" action="/runs/{{ run.run_id }}/recheck">
+      <p>Next simulated record update: <b>{{ pending_update.label }}</b> <span class="small muted">({{ pending_update.received_at }})</span></p>
+      <button class="secondary">Apply update and re-check this exception</button>
+    </form>
+  {% elif not children %}<p class="muted">No further simulated updates for this scenario.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Agent trace</h2>
+  <p class="small muted">Processing {{ r.metrics.processing_ms }} ms · {{ r.metrics.tool_calls }} tool calls · LLM calls {{ r.metrics.llm_calls }} ·
+    tokens {{ r.metrics.llm_input_tokens }}/{{ r.metrics.llm_output_tokens }} · LLM cost ${{ r.metrics.llm_cost_usd }}</p>
+  <table>
+    <tr><th>#</th><th>Tool</th><th>Chosen by</th><th>Reason</th><th>Returned</th></tr>
+    {% for c in r.tool_calls %}
+    <tr><td>{{ c.step }}</td><td><code>{{ c.tool }}({% for k, v in c.args.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %})</code></td>
+        <td>{{ c.chosen_by }}</td><td class="small">{{ c.reason }}</td><td class="small">{{ c.returned | join(", ") }}</td></tr>
+    {% endfor %}
+  </table>
+  <h3 style="margin-top:14px">Claims interpreted from unstructured messages (quotes verified verbatim)</h3>
+  {% if r.claims %}
+  <table>
+    <tr><th>Type</th><th>Subject</th><th>Value</th><th>Quote</th><th>Source</th></tr>
+    {% for c in r.claims %}<tr><td>{{ c.claim_type }}</td><td>{{ c.subject }}</td><td>{{ c.value }}</td><td class="small">"{{ c.quote }}"</td><td>{{ evlinks([c.source]) }}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="muted">None.</p>{% endif %}
+  {% if r.rejected_claims %}<p class="error">Rejected LLM claims: {% for c in r.rejected_claims %}"{{ c.quote }}" ({{ c.rejected_because }}) {% endfor %}</p>{% endif %}
+</div>
+
+<div class="card">
+  <details><summary>Audit log ({{ audit | length }} entries, append-only)</summary>
+  <table class="small">
+    <tr><th>Time</th><th>Actor</th><th>Kind</th><th>Payload</th></tr>
+    {% for a in audit %}<tr><td>{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.kind }}</td><td><code>{{ a.payload_json }}</code></td></tr>{% endfor %}
+  </table>
+  </details>
+</div>
+{% endblock %}

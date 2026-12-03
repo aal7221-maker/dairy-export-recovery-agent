@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Evaluation{% endblock %}
+{% block content %}
+<div class="banner">Evaluation on a small, hand-labelled set of synthetic scenarios (fresh in-memory database each time). It shows the agent
+behaves as specified on these cases; it is not evidence of real-world accuracy or business value.</div>
+<div class="card">
+  <h1>Evaluation</h1>
+  {% set t = report.totals %}
+  <table>
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>Agent runs (initial + re-check)</td><td>{{ t.runs }}</td></tr>
+    <tr><td>Critical exceptions detected / missed</td><td>{{ t.critical_detected }} / {{ t.critical_missed }}</td></tr>
+    <tr><td>False alerts</td><td>{{ t.false_alerts }}</td></tr>
+    <tr><td>Outcome classification correct</td><td>{{ t.outcomes_correct }} / {{ t.runs }}</td></tr>
+    <tr><td>Options checked / constraint violations</td><td>{{ t.options_checked }} / {{ t.option_constraint_violations }}</td></tr>
+    <tr><td>Options marked feasible that labels say should not be</td><td>{{ t.unexpected_feasible_options }}</td></tr>
+    <tr><td>Tool calls (all runs)</td><td>{{ t.tool_calls }}</td></tr>
+    <tr><td>Max change-to-alert processing time</td><td>{{ t.max_processing_ms }} ms</td></tr>
+    <tr><td>LLM cost (all runs)</td><td>${{ t.llm_cost_usd }}</td></tr>
+  </table>
+</div>
+<div class="card">
+  <h2>Per scenario</h2>
+  <table>
+    <tr><th>Scenario</th><th>Phase</th><th>Outcome (expected)</th><th>Critical detected</th><th>Missed</th><th>False alerts</th>
+        <th>Feasible confirmed</th><th>Infeasible withheld</th><th>Violations</th><th>Tool calls</th></tr>
+    {% for sid, s in report.scenarios.items() %}{% for phase in ["initial", "after_update"] %}{% set p = s[phase] %}
+    <tr><td>{{ sid }}</td><td>{{ phase }}</td>
+      <td><span class="badge {{ p.outcome }}">{{ p.outcome }}</span><br><span class="small muted">{{ p.outcome_expected }}</span></td>
+      <td class="small">{{ p.critical_detected | join(", ") or "-" }}</td><td>{{ p.critical_missed | join(", ") or "-" }}</td>
+      <td>{{ p.false_alerts | join(", ") or "-" }}</td><td>{{ p.expected_feasible_confirmed }}</td><td>{{ p.expected_infeasible_withheld }}</td>
+      <td>{{ p.constraint_violations | length }}</td><td>{{ p.metrics.tool_calls }}</td></tr>
+    {% endfor %}{% endfor %}
+  </table>
+</div>
+{% endblock %}

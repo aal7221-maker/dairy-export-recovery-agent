@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="banner">All scenarios use <b>synthetic data</b> about a fictional company. They do not describe events at Lactalis or any
+other company. The agent is read-only: it never declares compliance, approves labels, submits filings, books freight or contacts anyone.</div>
+
+<div class="card">
+  <h1>Scenarios</h1>
+  <p class="muted">Run the agent on a change event. Each run gathers records with read-only tools, checks them with deterministic
+  rules, proposes recovery options, and stops for a human decision. LLM provider: <b>{{ llm }}</b>
+  {% if llm == "demo" %}(deterministic stand-in, no API key){% endif %}.</p>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Trigger event</th><th></th></tr>
+    {% for sid, s in scenarios.items() %}
+    <tr>
+      <td><b>{{ sid }}</b></td>
+      <td>{{ s.title }}</td>
+      <td class="small">{{ s.event.summary }}<br><span class="muted">received {{ s.event.received_at }}</span></td>
+      <td><form method="post" action="/scenarios/{{ sid }}/run"><button>Run agent</button></form></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="small muted">Running a scenario reloads its base records, so earlier simulated updates for that scenario are discarded.</p>
+</div>
+
+<div class="card">
+  <h2>Recent runs</h2>
+  {% if runs %}
+  <table>
+    <tr><th>Run</th><th>Scenario</th><th>Sim date</th><th>Outcome</th><th>Status</th><th>Parent</th></tr>
+    {% for run in runs %}
+    <tr>
+      <td><a href="/runs/{{ run.run_id }}">{{ run.run_id }}</a></td><td>{{ run.scenario_id }}</td><td>{{ run.sim_now }}</td>
+      <td>{% if run.outcome %}<span class="badge {{ run.outcome }}">{{ run.outcome }}</span>{% endif %}</td>
+      <td>{{ run.status }}</td><td class="small">{{ run.parent_run_id or "" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No runs yet.</p>{% endif %}
+</div>
+{% endblock %}
