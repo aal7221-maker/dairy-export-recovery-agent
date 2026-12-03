@@ -1,163 +1,310 @@
 {% extends "base.html" %}
 {% macro evlinks(refs) -%}
-  {% for e in refs %}{% set is_manual = (e.record_id ~ " v" ~ e.version) in (r.manual_refs or []) %}<a class="ev{% if is_manual %} manual-ev{% endif %}" {% if is_manual %}title="manual entry (what-if)"{% endif %} href="/records/{{ run.scenario_id }}/{{ e.record_id }}/{{ e.version }}" title="{{ e.record_type }}">{{ e.record_id }} v{{ e.version }}{% if is_manual %} ✎{% endif %}{% if e.field %} · {{ e.field }}{% endif %}</a>{% endfor %}
+  {% for e in refs %}{% set is_manual = (e.record_id ~ " v" ~ e.version) in (r.manual_refs or []) %}<a class="ev{% if is_manual %} manual-ev{% endif %}" {% if is_manual %}title="manual entry (what-if)"{% else %}title="{{ e.record_type }}"{% endif %} href="/records/{{ run.scenario_id }}/{{ e.record_id }}/{{ e.version }}">{{ e.record_id }} v{{ e.version }}{% if is_manual %} ✎{% endif %}{% if e.field %} · {{ e.field }}{% endif %}</a>{% endfor %}
 {%- endmacro %}
-{% block title %}{{ run.run_id }} · {{ r.outcome }}{% endblock %}
+{% macro money(x) -%}{% if x is none %}–{% else %}${{ "{:,.0f}".format(x) }}{% endif %}{%- endmacro %}
+{% block title %}{{ v.status.label }} · {{ run.run_id }}{% endblock %}
+{% block nav_extra %}
+  <div class="nav-label" style="margin-top:14px">On this page</div>
+  {% if v.timeline %}<a href="#path">Suggested path</a>{% endif %}
+  <a href="#findings">Findings</a>
+  {% if r.options %}<a href="#options">Options</a>{% endif %}
+  <a href="#decision">Decision</a>
+  <a href="#whatif">What-if input</a>
+  <a href="#history">How the agent got here</a>
+{% endblock %}
+{% block styles %}
+  .crumbs { font-size:12.5px; color:var(--muted); margin-bottom:10px; } .crumbs a { color:var(--muted); }
+  .hero { display:grid; grid-template-columns:1fr auto; gap:18px; align-items:start; }
+  .countdown { text-align:right; min-width:150px; }
+  .countdown .n { font-size:34px; font-weight:750; line-height:1; } .countdown .l { color:var(--muted); font-size:12.5px; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px 18px; margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
+  .fact .k { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; } .fact .v { font-weight:600; }
+  .banner-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+  .layout { display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:18px; align-items:start; }
+  .rail { position:sticky; top:16px; }
+  @media (max-width: 1180px) { .layout { grid-template-columns:1fr; } .rail { position:static; } }
+
+  .timeline { list-style:none; margin:6px 0 0; padding:0; position:relative; }
+  .timeline::before { content:""; position:absolute; left:11px; top:6px; bottom:6px; width:2px; background:var(--line-2); }
+  .timeline li { position:relative; padding:0 0 14px 38px; display:flex; justify-content:space-between; gap:12px; }
+  .timeline .dot { position:absolute; left:4px; top:3px; width:16px; height:16px; border-radius:50%; background:#fff; border:2px solid var(--line-2); }
+  .timeline .past .dot { background:var(--line-2); } .timeline .soon .dot { border-color:var(--warn); background:var(--warn-bg); }
+  .timeline .upcoming .dot { border-color:var(--accent); }
+  .timeline .today .dot { border-color:var(--ink); background:var(--ink); width:12px; height:12px; left:6px; top:5px; }
+  .timeline .today { color:var(--ink); font-weight:600; } .timeline .past { color:var(--muted); }
+  .timeline .etd .dot { border-color:var(--ok); background:var(--ok); } .timeline .etd .lbl { font-weight:700; }
+  .timeline .when { white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+  .finding { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .finding:last-child { border-bottom:0; padding-bottom:0; }
+  .finding > .pill { align-self:start; }
+  .finding .title { font-weight:650; } .finding .code { font-family:var(--mono); font-size:11.5px; color:var(--muted); }
+  .finding .detail { color:var(--ink-2); font-size:13px; }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+
+  .options { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; }
+  .opt { border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; background:var(--surface); display:flex; flex-direction:column; gap:10px; position:relative; }
+  .opt.suggested { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .opt.dim { background:var(--surface-2); }
+  .opt .ribbon { position:absolute; top:-10px; right:14px; background:var(--accent); color:#fff; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; }
+  .opt h3 { font-size:15px; margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+  .stat { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 10px; }
+  .stat .k { color:var(--muted); font-size:11.5px; } .stat .v { font-weight:700; font-size:15px; font-variant-numeric:tabular-nums; }
+  .opt ul { margin:4px 0; padding-left:18px; } .opt dl { display:grid; grid-template-columns:120px 1fr; gap:4px 10px; margin:8px 0 0; font-size:12.5px; }
+  .opt dt { color:var(--muted); } .opt dd { margin:0; }
+  .why { background:var(--muted-bg); border-radius:var(--radius-sm); padding:8px 10px; font-size:12.5px; }
+  .why.crit { background:var(--crit-bg); color:#7a271a; } .why.info { background:var(--info-bg); color:#194185; }
+
+  .edit-list { display:flex; flex-direction:column; gap:4px; }
+  .edit-list a { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:6px; color:var(--ink-2); border:1px solid transparent; }
+  .edit-list a:hover { background:var(--surface-2); border-color:var(--line); text-decoration:none; }
+  .diff { display:flex; flex-wrap:wrap; gap:6px; }
+{% endblock %}
 {% block content %}
-<div class="banner">{{ r.synthetic_notice }}</div>
-{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<div class="crumbs"><a href="/">Exceptions</a> / Shipment {{ run.scenario_id }} / <span class="mono">{{ run.run_id }}</span></div>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<div class="notice">{{ r.synthetic_notice }}</div>
 
-<div class="card">
-  <div class="small muted">Scenario {{ run.scenario_id }} · {{ run.run_id }} · simulated date {{ run.sim_now }} · LLM: {{ run.llm_provider }}
-    {% if run.parent_run_id %} · re-check of <a href="/runs/{{ run.parent_run_id }}">{{ run.parent_run_id }}</a>{% endif %}</div>
-  <h1>{{ r.scenario_title }}</h1>
-  <p><span class="badge {{ r.outcome }}">{{ r.outcome }}</span> &nbsp; Status: <b>{{ run.status }}</b></p>
-  {% if r.manual_refs %}<p><span class="badge manual">what-if data</span> This run uses manually entered records
-    ({{ r.manual_refs | join(", ") }}), marked ✎ below. <a href="/">Reset the scenario</a> to return to the original data.</p>{% endif %}
-  <p><b>Trigger:</b> {{ run.trigger.summary }} <span class="muted small">(received {{ run.trigger.received_at }})</span></p>
-  {% if r.recheck_diff %}
-  <p><b>Re-check result:</b> resolved {{ r.recheck_diff.resolved | join(", ") or "none" }}; still open
-    {{ r.recheck_diff.still_open | join(", ") or "none" }}; new {{ r.recheck_diff.new | join(", ") or "none" }}.</p>
-  {% endif %}
-  <h3>Agent explanation {% if run.llm_provider == "demo" %}<span class="small muted">(template from the deterministic demo provider)</span>{% endif %}</h3>
-  <p>{{ r.explanation }}</p>
-  <p class="small muted">{{ r.limits }}</p>
-</div>
-
-<div class="card">
-  <h2>Findings ({{ r.findings | length }})</h2>
-  {% if r.findings %}
-  <table>
-    <tr><th>Severity</th><th>Finding</th><th>Evidence (record · version · field)</th></tr>
-    {% for f in r.findings %}
-    <tr>
-      <td><span class="badge {{ f.severity }}">{{ f.severity }}</span>{% if f.hold %}<br><span class="small">hold</span>{% endif %}
-          {% if f.needs_human %}<br><span class="small muted">human review</span>{% endif %}</td>
-      <td><b>{{ f.code }}</b> · {{ f.title }}<br><span class="small">{{ f.detail }}</span>
-        {% for ref in f.references %}<br><a class="small" href="{{ ref }}" target="_blank" rel="noopener">{{ ref }}</a>{% endfor %}</td>
-      <td>{{ evlinks(f.evidence) }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}<p>No open exceptions on current records.</p>{% endif %}
-  {% if r.missing_evidence %}<p class="error">Missing evidence: {{ r.missing_evidence | join(", ") }}</p>{% endif %}
-</div>
-
-{% if r.options %}
-<div class="card">
-  <h2>Recovery options for human review</h2>
-  <p class="small muted">Feasibility is computed from scenario lead times. <b>Conditional</b> = depends on a pending approval or unverified input;
-  <b>blocked</b> = depends on unverified eligibility, an unapproved label or an unavailable certificate; <b>unsupported</b> = proposed by
-  someone but not evidenced.</p>
-  <div class="grid">
-  {% for o in r.options %}
-    <div class="opt">
-      <span class="badge {{ o.feasibility }}">{{ o.feasibility }}</span> <code class="small">{{ o.option_id }}</code>
-      <h3 style="margin-top:6px">{{ o.title }}</h3>
-      <div class="small">{{ o.action }}</div>
-      <dl class="small">
-        <dt>Owner</dt><dd>{{ o.owner }}</dd>
-        <dt>Addresses</dt><dd>{{ o.addresses | join(", ") }}</dd>
-        <dt>Act by</dt><dd>{{ o.latest_action_date or "-" }}</dd>
-        <dt>Resulting departure</dt><dd>{{ o.resulting_etd or "-" }}{% if o.delay_days is not none %} ({{ o.delay_days }} days delay){% endif %}</dd>
-        <dt>Est. extra cost</dt><dd>{% if o.est_cost_usd is not none %}${{ "{:,.0f}".format(o.est_cost_usd) }}{% for k, v in o.cost_breakdown.items() %}<br><span class="muted">{{ k }}: ${{ "{:,.0f}".format(v) }}</span>{% endfor %}{% else %}not computable from data{% endif %}</dd>
-        {% if o.packaging_at_risk_usd is not none %}<dt>Packaging at risk</dt><dd>${{ "{:,.2f}".format(o.packaging_at_risk_usd) }}</dd>{% endif %}
-        <dt>Approvals needed</dt><dd>{% if o.approvals_required %}<ul class="tight">{% for a in o.approvals_required %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}-{% endif %}</dd>
-        {% if o.blockers %}<dt>Blockers</dt><dd><ul class="tight">{% for b in o.blockers %}<li>{{ b }}</li>{% endfor %}</ul></dd>{% endif %}
-        {% if o.conditions %}<dt>Conditions</dt><dd><ul class="tight">{% for c in o.conditions %}<li>{{ c }}</li>{% endfor %}</ul></dd>{% endif %}
-        {% if o.assumptions %}<dt>Assumptions</dt><dd><ul class="tight">{% for a in o.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></dd>{% endif %}
-        {% if o.timeline %}<dt>Timeline</dt><dd>{% for k, v in o.timeline.items() %}{{ k }}: {{ v }}<br>{% endfor %}</dd>{% endif %}
-        <dt>Evidence</dt><dd>{{ evlinks(o.evidence) }}</dd>
-      </dl>
+<section class="card">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Shipment {{ run.scenario_id }} · simulated date {{ run.sim_now }} · LLM {{ run.llm_provider }}
+        {% if run.parent_run_id %} · follows <a href="/runs/{{ run.parent_run_id }}" class="mono">{{ run.parent_run_id }}</a>{% endif %}</div>
+      <h1>{{ r.scenario_title }}</h1>
+      <div class="banner-row">
+        <span class="pill pill-lg tone-{{ v.status.tone }}"><span aria-hidden="true">{{ v.status.icon }}</span> {{ v.status.label }}</span>
+        <span>{{ v.status.sentence }}</span>
+      </div>
+      <div class="small muted" style="margin-top:6px">Outcome code <span class="mono">{{ r.outcome }}</span> · status <span class="mono">{{ run.status }}</span></div>
     </div>
-  {% endfor %}
+    {% if v.days_to_etd is not none %}
+    <div class="countdown"><div class="n">{{ v.days_to_etd }}</div><div class="l">days to booked departure<br>{{ v.shipment.etd }}</div></div>
+    {% endif %}
   </div>
-</div>
-{% endif %}
+  <div class="facts">
+    <div class="fact"><div class="k">Order</div><div class="v">{{ v.shipment.order_id or "–" }}</div></div>
+    <div class="fact"><div class="k">Product</div><div class="v">{{ v.shipment.description or "–" }}</div><div class="small muted mono">{{ v.shipment.sku }}</div></div>
+    <div class="fact"><div class="k">Destination</div><div class="v">{{ v.shipment.destination or "–" }}</div></div>
+    <div class="fact"><div class="k">Quantity</div><div class="v">{% if v.shipment.quantity_cases %}{{ "{:,}".format(v.shipment.quantity_cases) }} cases{% else %}–{% endif %}</div><div class="small muted">{{ v.shipment.pallets }} pallets</div></div>
+    <div class="fact"><div class="k">Customer</div><div class="v">{{ v.shipment.customer or "–" }}</div></div>
+  </div>
+  <div class="banner-row">
+    <span class="small"><b>Trigger:</b> {{ run.trigger.summary }} <span class="muted">({{ run.trigger.received_at }})</span></span>
+  </div>
+  {% if r.manual_refs %}<div class="banner-row"><span class="pill tone-manual">✎ what-if data</span>
+    <span class="small">This run uses manually entered records ({{ r.manual_refs | join(", ") }}), marked ✎ below.
+    <a href="/">Reset the shipment's data</a> to go back to the original.</span></div>{% endif %}
+  {% if r.recheck_diff %}<div class="banner-row"><b class="small">Re-check result:</b>
+    <span class="diff">
+      {% for c in r.recheck_diff.resolved %}<span class="pill tone-ok">✓ resolved {{ c }}</span>{% endfor %}
+      {% for c in r.recheck_diff.new %}<span class="pill tone-crit">+ new {{ c }}</span>{% endfor %}
+      {% for c in r.recheck_diff.still_open %}<span class="pill tone-muted">open {{ c }}</span>{% endfor %}
+      {% if not (r.recheck_diff.resolved or r.recheck_diff.new or r.recheck_diff.still_open) %}<span class="small muted">no findings before or after</span>{% endif %}
+    </span></div>{% endif %}
+  <div class="callout" style="margin-top:14px">
+    <div class="small" style="font-weight:650; margin-bottom:4px">Agent briefing {% if run.llm_provider == "demo" %}<span class="muted" style="font-weight:400">(template from the deterministic demo provider)</span>{% endif %}</div>
+    <div>{{ r.explanation }}</div>
+    <div class="small muted" style="margin-top:6px">{{ r.limits }}</div>
+  </div>
+</section>
 
-<div class="card">
-  <h2>Human decision</h2>
-  {% for d in decisions %}
-    <p><b>{{ d.decided_by }}</b> ({{ d.role }}) · {{ d.decision }}{% if d.option_id %} → <code>{{ d.option_id }}</code>{% endif %} · {{ d.ts }}
-    {% if d.comment %}<br><span class="small">"{{ d.comment }}"</span>{% endif %}
-    {% if d.outstanding_approvals %}<br><span class="small">Approvals still outstanding: {{ d.outstanding_approvals | join("; ") }}</span>{% endif %}</p>
-  {% endfor %}
-  {% if run.status == "AWAITING_HUMAN_REVIEW" %}
-  <form method="post" action="/runs/{{ run.run_id }}/decision">
-    <div class="grid">
-      <label>Your name<input name="decided_by" required></label>
-      <label>Role<select name="role">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></label>
-      <label>Decision<select name="decision">{% for d in decision_types %}<option>{{ d }}</option>{% endfor %}</select></label>
-      <label>Option (if selecting one)<select name="option_id"><option value="">-</option>
-        {% for o in r.options %}<option value="{{ o.option_id }}">{{ o.option_id }} ({{ o.feasibility }})</option>{% endfor %}</select></label>
+<div class="layout">
+<div>
+  {% if v.timeline %}
+  <section class="card" id="path">
+    <div class="card-head"><h2>Suggested path</h2><span class="pill tone-{{ v.feasibility[v.suggested.option_id].tone }}">{{ v.feasibility[v.suggested.option_id].icon }} {{ v.feasibility[v.suggested.option_id].label }}</span></div>
+    <div style="font-weight:650">{{ v.suggested.title }}</div>
+    <div class="small muted" style="margin-bottom:12px">Lowest-delay {{ 'workable' if v.suggested.feasibility == 'feasible' else 'conditional' }} option, shown as a starting point. A person decides.
+      {% if v.act_by_in_days is not none %}<b>Act by {{ v.suggested.latest_action_date }}</b> ({{ v.act_by_in_days }} days).{% endif %}</div>
+    <ol class="timeline">
+      {% for s in v.timeline %}
+      <li class="{{ s.state }} {{ 'etd' if s.key in ['etd', 'balance_etd'] else '' }}">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="lbl">{{ s.label }}{% if s.state == 'soon' %} <span class="pill tone-warn">soon</span>{% endif %}</span>
+        <span class="when">{{ s.date }}{% if s.key != 'today' %} <span class="muted small">{% if s.in_days < 0 %}{{ -s.in_days }} d ago{% elif s.in_days == 0 %}today{% else %}in {{ s.in_days }} d{% endif %}</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  <section class="card" id="findings">
+    <div class="card-head"><h2 class="section-title">Findings <span class="count">{{ r.findings | length }}</span></h2>
+      <span class="small muted">{{ v.critical }} critical · {{ v.warnings }} warning{{ '' if v.warnings == 1 else 's' }}</span></div>
+    {% if r.missing_evidence %}<div class="error">Missing evidence: {{ r.missing_evidence | join(", ") }}</div>{% endif %}
+    {% for f in r.findings %}
+    <div class="finding">
+      <span class="pill tone-{{ 'crit' if f.severity == 'critical' else 'warn' }}">{{ '⛔' if f.severity == 'critical' else '⚠' }} {{ f.severity }}</span>
+      <div>
+        <div class="title">{{ f.title }}</div>
+        <div class="code">{{ f.code }}</div>
+        <div class="detail">{{ f.detail }}</div>
+        <div class="tags">
+          {% if f.hold %}<span class="pill tone-crit">hold plan of record</span>{% endif %}
+          {% if f.needs_human %}<span class="pill tone-muted">needs human review</span>{% endif %}
+        </div>
+        <div>{{ evlinks(f.evidence) }}</div>
+        {% for ref in f.references %}<div class="small"><a href="{{ ref }}" target="_blank" rel="noopener">Source: {{ ref }}</a></div>{% endfor %}
+      </div>
     </div>
-    <label>Comment<textarea name="comment" rows="2"></textarea></label>
-    <p><button>Record decision</button> <span class="small muted">Recording a decision does not execute anything; owners act in their own systems.</span></p>
-  </form>
-  {% elif not decisions %}<p class="muted">No decision pending ({{ run.status }}).</p>{% endif %}
-</div>
+    {% else %}<p class="muted">No open exceptions on current records.</p>{% endfor %}
+  </section>
 
-<div class="card">
-  <h2>Monitoring</h2>
-  {% if children %}<p>Re-checked in: {% for c in children %}<a href="/runs/{{ c.run_id }}">{{ c.run_id }}</a> ({{ c.outcome }}) {% endfor %}</p>{% endif %}
-  {% if pending_update and not children %}
-    <form method="post" action="/runs/{{ run.run_id }}/recheck">
-      <p>Next simulated record update: <b>{{ pending_update.label }}</b> <span class="small muted">({{ pending_update.received_at }})</span></p>
-      <button class="secondary">Apply update and re-check this exception</button>
-    </form>
-  {% elif not children %}<p class="muted">No further simulated updates for this scenario.</p>{% endif %}
-</div>
-
-<div class="card" id="whatif">
-  <h2>What-if input</h2>
-  <p class="small muted">Change the data and the agent re-runs, showing which findings were resolved or are new. Every edit is saved as a new,
-  marked version with your name; nothing is overwritten. Approvals, export-list entries and COA releases you type are treated as
-  self-declared and cannot make an option feasible.</p>
-  <h3>Edit a record</h3>
-  <p>{% for e in editable %}<a class="ev{% if e.record.is_manual %} manual-ev{% endif %}" href="/records/{{ run.scenario_id }}/{{ e.record.record_id }}/{{ e.record.version }}#edit">✎ {{ e.type }}: {{ e.record.record_id }} v{{ e.record.version }}</a> {% endfor %}</p>
-  <h3 style="margin-top:12px">Paste an email</h3>
-  <form method="post" action="/scenarios/{{ run.scenario_id }}/messages">
-    <input type="hidden" name="from_run" value="{{ run.run_id }}">
-    <div class="grid">
-      <label>Your name (for the audit trail)<input name="entered_by" required></label>
-      <label>From<input name="sender" placeholder="planner@example.com"></label>
-      <label>Subject<input name="subject"></label>
-    </div>
-    <label>Email text<textarea name="body" rows="4" required placeholder="e.g. Line 3 at Plant 101 is down for maintenance until Jan 20."></textarea></label>
-    <p><button class="secondary">Add email and re-run agent</button>
-    {% if run.llm_provider == "demo" %}<span class="small muted">Demo provider: only a few phrasings are recognised (e.g. "Plant 101 is down for
-      maintenance until Jan 20", "proofs ... expected Dec 18", "needs 3 business days after proofs", "ask USDA to expedite").
-      Set <code>DERA_LLM_PROVIDER=anthropic</code> for real interpretation. Unrecognised text is stored but yields no claims.</span>{% endif %}</p>
-  </form>
-</div>
-
-<div class="card">
-  <h2>Agent trace</h2>
-  <p class="small muted">Processing {{ r.metrics.processing_ms }} ms · {{ r.metrics.tool_calls }} tool calls · LLM calls {{ r.metrics.llm_calls }} ·
-    tokens {{ r.metrics.llm_input_tokens }}/{{ r.metrics.llm_output_tokens }} · LLM cost ${{ r.metrics.llm_cost_usd }}</p>
-  <table>
-    <tr><th>#</th><th>Tool</th><th>Chosen by</th><th>Reason</th><th>Returned</th></tr>
-    {% for c in r.tool_calls %}
-    <tr><td>{{ c.step }}</td><td><code>{{ c.tool }}({% for k, v in c.args.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %})</code></td>
-        <td>{{ c.chosen_by }}</td><td class="small">{{ c.reason }}</td><td class="small">{{ c.returned | join(", ") }}</td></tr>
+  {% if r.options %}
+  <section class="card" id="options">
+    <div class="card-head"><h2>Recovery options for human review</h2></div>
+    <p class="small muted" style="margin-top:-6px">Dates come from scenario lead times. <b>Conditional</b> means it waits on an approval or unverified input.
+      <b>Blocked</b> means it depends on unverified eligibility, an unapproved label or a missing certificate. <b>Not supported</b> means someone proposed it but nothing shows it exists.</p>
+    <div class="options">
+    {% for o in r.options %}{% set fz = v.feasibility[o.option_id] %}{% set is_suggested = v.suggested and v.suggested.option_id == o.option_id %}
+      <article class="opt {{ 'suggested' if is_suggested else '' }} {{ 'dim' if o.feasibility in ['blocked', 'unsupported'] else '' }}">
+        {% if is_suggested %}<span class="ribbon">Suggested start</span>{% endif %}
+        <div><span class="pill tone-{{ fz.tone }}">{{ fz.icon }} {{ fz.label }}</span> <span class="mono muted">{{ o.option_id }}</span></div>
+        <h3>{{ o.title }}</h3>
+        <div class="small">{{ o.action }}</div>
+        {% if o.feasibility not in ['blocked', 'unsupported'] %}
+        <div class="stats">
+          <div class="stat"><div class="k">Departs</div><div class="v">{{ o.resulting_etd or "–" }}</div></div>
+          <div class="stat"><div class="k">Delay</div><div class="v">{% if o.delay_days is none %}–{% elif o.delay_days == 0 %}none{% else %}{{ o.delay_days }} days{% endif %}</div></div>
+          <div class="stat"><div class="k">Extra cost (est.)</div><div class="v">{{ money(o.est_cost_usd) }}</div></div>
+          <div class="stat"><div class="k">Act by</div><div class="v">{{ o.latest_action_date or "–" }}</div></div>
+        </div>
+        {% endif %}
+        {% if o.blockers %}<div class="why crit"><b>Why not:</b><ul>{% for b in o.blockers %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if o.conditions %}<div class="why info"><b>Only if:</b><ul>{% for c in o.conditions %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}
+        <details>
+          <summary class="small">Owner, approvals, assumptions, evidence</summary>
+          <dl>
+            <dt>Owner</dt><dd>{{ o.owner }}</dd>
+            <dt>Addresses</dt><dd class="mono">{{ o.addresses | join(", ") }}</dd>
+            {% if o.cost_breakdown %}<dt>Cost breakdown</dt><dd>{% for k, val in o.cost_breakdown.items() %}{{ k }}: {{ money(val) }}<br>{% endfor %}</dd>{% endif %}
+            {% if o.packaging_at_risk_usd is not none %}<dt>Packaging at risk</dt><dd>${{ "{:,.2f}".format(o.packaging_at_risk_usd) }}</dd>{% endif %}
+            <dt>Approvals</dt><dd>{% if o.approvals_required %}<ul>{% for a in o.approvals_required %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}–{% endif %}</dd>
+            {% if o.assumptions %}<dt>Assumptions</dt><dd><ul>{% for a in o.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></dd>{% endif %}
+            {% if o.timeline %}<dt>Timeline</dt><dd>{% for k, val in o.timeline.items() %}{{ k }}: {{ val }}<br>{% endfor %}</dd>{% endif %}
+            <dt>Evidence</dt><dd>{{ evlinks(o.evidence) }}</dd>
+          </dl>
+        </details>
+        {% if run.status == "AWAITING_HUMAN_REVIEW" and o.feasibility in ['feasible', 'conditional'] %}
+        <button type="button" class="btn-secondary btn-sm" data-choose="{{ o.option_id }}">Choose this option →</button>
+        {% endif %}
+      </article>
     {% endfor %}
-  </table>
-  <h3 style="margin-top:14px">Claims interpreted from unstructured messages (quotes verified verbatim)</h3>
-  {% if r.claims %}
-  <table>
-    <tr><th>Type</th><th>Subject</th><th>Value</th><th>Quote</th><th>Source</th></tr>
-    {% for c in r.claims %}<tr><td>{{ c.claim_type }}</td><td>{{ c.subject }}</td><td>{{ c.value }}</td><td class="small">"{{ c.quote }}"</td><td>{{ evlinks([c.source]) }}</td></tr>{% endfor %}
-  </table>
-  {% else %}<p class="muted">None.</p>{% endif %}
-  {% if r.rejected_claims %}<p class="error">Rejected LLM claims: {% for c in r.rejected_claims %}"{{ c.quote }}" ({{ c.rejected_because }}) {% endfor %}</p>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="card" id="history">
+    <div class="card-head"><h2>How the agent got here</h2>
+      <span class="small muted">{{ r.metrics.processing_ms }} ms · {{ r.metrics.tool_calls }} tool calls · LLM calls {{ r.metrics.llm_calls }} · cost ${{ r.metrics.llm_cost_usd }}</span></div>
+    <details>
+      <summary>Tool calls <span class="count">{{ r.tool_calls | length }}</span></summary>
+      <table style="margin-top:8px">
+        <tr><th>#</th><th>Tool</th><th>Chosen by</th><th>Why</th><th>Returned</th></tr>
+        {% for c in r.tool_calls %}
+        <tr><td>{{ c.step }}</td><td class="mono">{{ c.tool }}({% for k, val in c.args.items() %}{{ k }}={{ val }}{% if not loop.last %}, {% endif %}{% endfor %})</td>
+            <td>{% if c.chosen_by == 'checklist' %}<span class="pill tone-info">checklist</span>{% else %}{{ c.chosen_by }}{% endif %}</td>
+            <td class="small">{{ c.reason }}</td><td class="small mono">{{ c.returned | join(", ") }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    <details style="margin-top:12px">
+      <summary>Claims read from emails <span class="count">{{ r.claims | length }}</span></summary>
+      {% if r.claims %}
+      <table style="margin-top:8px">
+        <tr><th>Type</th><th>Subject</th><th>Value</th><th>Quote (verified verbatim)</th><th>Source</th></tr>
+        {% for c in r.claims %}<tr><td>{{ c.claim_type }}</td><td>{{ c.subject }}</td><td>{{ c.value }}</td><td class="small">"{{ c.quote }}"</td><td>{{ evlinks([c.source]) }}</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="muted">None.</p>{% endif %}
+      {% if r.rejected_claims %}<div class="error">Rejected LLM claims: {% for c in r.rejected_claims %}"{{ c.quote }}" ({{ c.rejected_because }}) {% endfor %}</div>{% endif %}
+    </details>
+    <details style="margin-top:12px">
+      <summary>Audit log <span class="count">{{ audit | length }}</span> <span class="small muted" style="font-weight:400">append-only</span></summary>
+      <input type="search" placeholder="Filter the log, e.g. tool_call, finding, human" aria-label="Filter audit log" data-filter="audit-rows" style="margin:10px 0">
+      <table class="small"><tbody id="audit-rows">
+        {% for a in audit %}<tr><td class="mono">{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.kind }}</td><td class="mono">{{ a.payload_json }}</td></tr>{% endfor %}
+      </tbody></table>
+    </details>
+  </section>
 </div>
 
-<div class="card">
-  <details><summary>Audit log ({{ audit | length }} entries, append-only)</summary>
-  <table class="small">
-    <tr><th>Time</th><th>Actor</th><th>Kind</th><th>Payload</th></tr>
-    {% for a in audit %}<tr><td>{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.kind }}</td><td><code>{{ a.payload_json }}</code></td></tr>{% endfor %}
-  </table>
-  </details>
+<aside class="rail">
+  <section class="card" id="decision">
+    <h2>Decision</h2>
+    {% for d in decisions %}
+      <div class="callout small" style="margin-bottom:10px"><b>{{ d.decided_by }}</b> ({{ d.role }}) · {{ d.decision }}{% if d.option_id %} → <span class="mono">{{ d.option_id }}</span>{% endif %}
+        <div class="muted">{{ d.ts }}</div>
+        {% if d.comment %}<div>"{{ d.comment }}"</div>{% endif %}
+        {% if d.outstanding_approvals %}<div style="margin-top:6px"><b>Still outstanding:</b><ul style="margin:4px 0; padding-left:18px">{% for a in d.outstanding_approvals %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}</div>
+    {% endfor %}
+    {% if run.status == "AWAITING_HUMAN_REVIEW" %}
+    <form method="post" action="/runs/{{ run.run_id }}/decision" id="decision-form">
+      <label>Decision<select name="decision" id="decision-type">{% for d in decision_types %}<option value="{{ d }}">{{ d.replace('_', ' ') }}</option>{% endfor %}</select></label>
+      <label>Option <span class="hint">Only workable or conditional options can be chosen.</span>
+        <select name="option_id" id="option-select"><option value="">–</option>
+        {% for o in r.options %}<option value="{{ o.option_id }}">{{ o.option_id }} ({{ v.feasibility[o.option_id].label | lower }})</option>{% endfor %}</select></label>
+      <label>Your name<input name="decided_by" id="decided-by" required autocomplete="name"></label>
+      <label>Role<select name="role">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></label>
+      <label>Comment<textarea name="comment" rows="2"></textarea></label>
+      <button class="btn-block">Record decision</button>
+      <p class="small muted" style="margin:8px 0 0">Recording a decision executes nothing. Owners act in their own systems.</p>
+    </form>
+    {% elif not decisions %}<p class="muted small">No decision pending ({{ run.status | lower | replace('_', ' ') }}).</p>{% endif %}
+  </section>
+
+  <section class="card" id="whatif">
+    <h2>What-if input</h2>
+    <p class="small muted" style="margin-top:-6px">Change data and the agent re-runs. Every edit is a new version with your name, and nothing is overwritten.
+      Approvals, export-list entries, certificate issuance and label plant numbers you type are <b>self-declared</b>: they cannot make an option workable.</p>
+    <div class="edit-list">
+      {% for e in editable %}<a href="/records/{{ run.scenario_id }}/{{ e.record.record_id }}/{{ e.record.version }}#edit">
+        <span>✎ {{ e.type.replace('_', ' ') }}</span><span class="mono muted">{{ e.record.record_id }} v{{ e.record.version }}{% if e.record.is_manual %} ✎{% endif %}</span></a>{% endfor %}
+    </div>
+    <details style="margin-top:12px">
+      <summary>Paste an email</summary>
+      <form method="post" action="/scenarios/{{ run.scenario_id }}/messages" style="margin-top:10px">
+        <input type="hidden" name="from_run" value="{{ run.run_id }}">
+        <label>Your name<input name="entered_by" required></label>
+        <label>From<input name="sender" placeholder="planner@example.com"></label>
+        <label>Subject<input name="subject"></label>
+        <label>Email text<textarea name="body" rows="4" required placeholder="e.g. Line 3 at Plant 101 is down for maintenance until Jan 20."></textarea></label>
+        <button class="btn-secondary btn-block">Add email and re-run agent</button>
+        {% if run.llm_provider == "demo" %}<p class="small muted">Demo provider: only a few phrasings are recognised, for example "Plant 101 is down for
+          maintenance until Jan 20", "proofs … expected Dec 18", "needs 3 business days after proofs" or "ask USDA to expedite".
+          Set <span class="mono">DERA_LLM_PROVIDER=anthropic</span> for real interpretation.</p>{% endif %}
+      </form>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Monitoring</h2>
+    {% if children %}<p class="small">Re-checked in: {% for c in children %}<a class="mono" href="/runs/{{ c.run_id }}">{{ c.run_id }}</a> ({{ c.outcome }}) {% endfor %}</p>{% endif %}
+    {% if pending_update and not children %}
+      <form method="post" action="/runs/{{ run.run_id }}/recheck">
+        <p class="small">Next simulated record update:<br><b>{{ pending_update.label }}</b> <span class="muted">({{ pending_update.received_at }})</span></p>
+        <button class="btn-secondary btn-block">Apply update and re-check</button>
+      </form>
+    {% elif not children %}<p class="muted small">No further simulated updates for this shipment.</p>{% endif %}
+  </section>
+</aside>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // "Choose this option" fills the decision form; the audit filter hides non-matching rows.
+  document.querySelectorAll("[data-choose]").forEach((btn) => btn.addEventListener("click", () => {
+    document.getElementById("decision-type").value = "select_option";
+    document.getElementById("option-select").value = btn.dataset.choose;
+    document.getElementById("decision").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("decided-by").focus({ preventScroll: true });
+  }));
+  document.querySelectorAll("[data-filter]").forEach((input) => input.addEventListener("input", () => {
+    const q = input.value.toLowerCase();
+    document.querySelectorAll("#" + input.dataset.filter + " tr").forEach((row) => {
+      row.hidden = q && !row.textContent.toLowerCase().includes(q);
+    });
+  }));
+</script>
 {% endblock %}

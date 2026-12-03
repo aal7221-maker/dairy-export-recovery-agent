@@ -21,6 +21,7 @@ from .manual import EDITABLE, ManualInputError, add_manual_message, create_manua
 from .review import DECISIONS, ROLES, ReviewError, record_decision
 from .scenarios import next_update
 from .store import Store
+from .views import dashboard, run_view
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
@@ -55,7 +56,14 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
         return TEMPLATES.TemplateResponse(
-            request, "index.html", {"scenarios": scenarios, "runs": store.list_runs(), "llm": agent.llm.name}
+            request,
+            "index.html",
+            {
+                "dash": dashboard(store, scenarios),
+                "runs": store.list_runs(),
+                "llm": agent.llm.name,
+                "active": "dashboard",
+            },
         )
 
     @app.post("/scenarios/{sid}/run")
@@ -168,7 +176,7 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
         # `uv run dera eval` evaluates the configured provider instead.
         eval_agent = RecoveryAgent(Store(":memory:"), DemoLLM(), scenarios)
         report = evaluate(eval_agent.store, eval_agent, load_settings().data_dir / "eval" / "labels.json")
-        return TEMPLATES.TemplateResponse(request, "eval.html", {"report": report})
+        return TEMPLATES.TemplateResponse(request, "eval.html", {"report": report, "active": "eval"})
 
     def _render_record(
         request: Request,
@@ -223,6 +231,8 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
             {
                 "run": run,
                 "r": run["result"],
+                "v": run_view(run),
+                "active": "dashboard",
                 "audit": store.audit_log(run_id),
                 "decisions": store.decisions(run_id),
                 "pending_update": pending,

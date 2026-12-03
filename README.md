@@ -123,7 +123,7 @@ uv run pytest --cov=dera --cov-report=term-missing
 | `src/dera/review.py` | Human decisions (the only way an option gets chosen) |
 | `src/dera/manual.py` | What-if input: validated manual record versions and pasted emails |
 | `src/dera/evaluation.py`, `data/eval/labels.json` | Labelled evaluation |
-| `src/dera/web.py`, `templates/` | FastAPI + Jinja2 UI |
+| `src/dera/web.py`, `views.py`, `templates/` | FastAPI + Jinja2 UI; `views.py` turns run results into plain-language status, suggested path and dashboard cards |
 
 ## Documents
 
@@ -131,3 +131,4 @@ uv run pytest --cov=dera --cov-report=term-missing
 - [Architecture](docs/ARCHITECTURE.md)
 - [Business case and limits](docs/BUSINESS_CASE_AND_LIMITS.md)
 - [Demo walkthrough](docs/WALKTHROUGH.md)
+- [UI design notes: patterns borrowed from leading logistics and trade software](docs/UI_DESIGN_NOTES.md)

@@ -1,47 +1,90 @@
 {% extends "base.html" %}
+{% block title %}Exceptions{% endblock %}
+{% block styles %}
+  .page-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:18px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:22px; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow); }
+  .tile .k { color:var(--muted); font-size:12.5px; } .tile .v { font-size:26px; font-weight:700; line-height:1.2; margin-top:4px; }
+  .tile .s { font-size:12.5px; color:var(--muted); }
+  .ship { display:grid; grid-template-columns:6px 1fr auto; gap:0 16px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:12px; overflow:hidden; }
+  .ship .stripe { background:var(--line-2); } .ship .stripe.crit { background:var(--crit); } .ship .stripe.warn { background:var(--warn); }
+  .ship .stripe.info { background:var(--info); } .ship .stripe.ok { background:var(--ok); }
+  .ship .body { padding:14px 0; min-width:0; }
+  .ship h3 { font-size:15px; margin:6px 0 2px; }
+  .facts { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:8px; font-size:12.5px; color:var(--ink-2); }
+  .facts b { color:var(--ink); }
+  .ship .actions { padding:14px 16px 14px 0; display:flex; flex-direction:column; gap:8px; align-items:stretch; justify-content:center; min-width:170px; }
+  .sid { font-family:var(--mono); font-size:11.5px; background:var(--muted-bg); border:1px solid var(--muted-line); border-radius:6px; padding:1px 6px; color:var(--ink-2); }
+  .soon { color:var(--crit); font-weight:600; }
+{% endblock %}
 {% block content %}
-<div class="banner">All scenarios use <b>synthetic data</b> about a fictional company. They do not describe events at Lactalis or any
-other company. The agent is read-only: it never declares compliance, approves labels, submits filings, books freight or contacts anyone.</div>
+<div class="notice">All shipments here are <b>synthetic</b> and describe a fictional company; they are not events at Lactalis or anywhere
+else. The agent is read-only: it never declares compliance, approves labels, submits filings, books freight or contacts anyone.</div>
 
-<div class="card">
-  <h1>Scenarios</h1>
-  <p class="muted">Run the agent on a change event. Each run gathers records with read-only tools, checks them with deterministic
-  rules, proposes recovery options, and stops for a human decision. LLM provider: <b>{{ llm }}</b>
-  {% if llm == "demo" %}(deterministic stand-in, no API key){% endif %}.</p>
-  <table>
-    <tr><th>ID</th><th>Scenario</th><th>Trigger event</th><th></th></tr>
-    {% for sid, s in scenarios.items() %}
-    <tr>
-      <td><b>{{ sid }}</b></td>
-      <td>{{ s.title }}</td>
-      <td class="small">{{ s.event.summary }}<br><span class="muted">received {{ s.event.received_at }}</span></td>
-      <td style="white-space:nowrap">
-        <form class="inline" method="post" action="/scenarios/{{ sid }}/run"><button>Run agent</button></form>
-        <form class="inline" method="post" action="/scenarios/{{ sid }}/reset"
-              onsubmit="return confirm('Discard manual edits, simulated updates and runs for scenario {{ sid }}?')">
-          <button class="secondary">Reset</button></form>
-      </td>
-    </tr>
-    {% endfor %}
-  </table>
-  <p class="small muted"><b>Run agent</b> uses the scenario's current data, including simulated updates and your what-if edits.
-  <b>Reset</b> restores the original synthetic data. To enter your own data, open a run and use the <b>What-if input</b> panel
-  (edit any record, or paste an email).</p>
+<div class="page-head">
+  <div>
+    <div class="eyebrow">First export shipments</div>
+    <h1>Exceptions</h1>
+    <div class="muted">Shipments that need attention come first. Open one to see the evidence, the suggested path and the options.</div>
+  </div>
+  <span class="pill tone-muted" title="LLM provider">LLM: {{ llm }}{% if llm == "demo" %} (deterministic, no API key){% endif %}</span>
 </div>
 
+<div class="tiles">
+  <div class="tile"><div class="k">Open exceptions</div><div class="v">{{ dash.open_exceptions }}</div><div class="s">findings on latest runs</div></div>
+  <div class="tile"><div class="k">Waiting for a decision</div><div class="v">{{ dash.awaiting_decision }}</div><div class="s">runs stopped for human review</div></div>
+  <div class="tile"><div class="k">Nearest deadline</div>
+    {% if dash.nearest_deadline %}<div class="v">{{ dash.nearest_deadline.date }}</div><div class="s">act by · shipment {{ dash.nearest_deadline.sid }}</div>
+    {% else %}<div class="v">–</div><div class="s">no open deadlines</div>{% endif %}</div>
+  <div class="tile"><div class="k">Not checked yet</div><div class="v">{{ dash.not_run }}</div><div class="s">shipments without a run</div></div>
+</div>
+
+<div class="card-head"><h2 class="section-title">Shipments <span class="count">{{ dash.cards | length }}</span></h2></div>
+{% for c in dash.cards %}{% set v = c.view %}
+<article class="ship">
+  <div class="stripe {{ v.status.tone if v else '' }}"></div>
+  <div class="body">
+    <div><span class="sid">{{ c.sid }}</span>
+      {% if v %}<span class="pill tone-{{ v.status.tone }}"><span aria-hidden="true">{{ v.status.icon }}</span> {{ v.status.label }}</span>
+      {% else %}<span class="pill tone-muted">Not checked yet</span>{% endif %}
+      {% if c.run and c.run.result.manual_refs %}<span class="pill tone-manual">✎ what-if data</span>{% endif %}</div>
+    <h3>{{ c.scenario.title }}</h3>
+    <div class="small muted">{% if v %}{{ v.status.sentence }}{% else %}Trigger: {{ c.scenario.event.summary }}{% endif %}</div>
+    {% if v %}
+    <div class="facts">
+      <span>Order <b>{{ v.shipment.order_id }}</b></span>
+      <span>{{ v.shipment.description }} → <b>{{ v.shipment.destination }}</b></span>
+      <span>Departs <b>{{ v.shipment.etd }}</b>{% if v.days_to_etd is not none %} (in {{ v.days_to_etd }} d){% endif %}</span>
+      {% if v.suggested %}<span>Act by <b class="{{ 'soon' if v.act_by_in_days is not none and v.act_by_in_days <= 5 else '' }}">{{ v.suggested.latest_action_date }}</b>{% if v.act_by_in_days is not none %} (in {{ v.act_by_in_days }} d){% endif %}</span>{% endif %}
+      <span>{{ v.critical }} critical · {{ v.warnings }} warning{{ '' if v.warnings == 1 else 's' }}</span>
+    </div>
+    {% endif %}
+  </div>
+  <div class="actions">
+    {% if c.run %}<a class="btn" href="/runs/{{ c.run.run_id }}">Open latest run</a>{% endif %}
+    <form method="post" action="/scenarios/{{ c.sid }}/run"><button class="btn-block {{ 'btn-secondary' if c.run else '' }}">{{ 'Run agent again' if c.run else 'Run agent' }}</button></form>
+    <form method="post" action="/scenarios/{{ c.sid }}/reset" onsubmit="return confirm('Discard what-if edits, simulated updates and runs for shipment {{ c.sid }}?')">
+      <button class="btn-ghost btn-sm btn-block" title="Restore the original synthetic data">Reset data</button></form>
+  </div>
+</article>
+{% endfor %}
+
+<p class="small muted"><b>Run agent</b> uses the shipment's current data, including simulated updates and your what-if edits. <b>Reset data</b>
+restores the original synthetic data. To enter your own data, open a run and use the <b>What-if input</b> panel.</p>
+
 <div class="card">
-  <h2>Recent runs</h2>
+  <details><summary>All runs <span class="count">{{ runs | length }}</span></summary>
   {% if runs %}
-  <table>
-    <tr><th>Run</th><th>Scenario</th><th>Sim date</th><th>Outcome</th><th>Status</th><th>Parent</th></tr>
+  <table style="margin-top:10px">
+    <tr><th>Run</th><th>Shipment</th><th>Simulated date</th><th>Outcome</th><th>Status</th><th>Follows</th></tr>
     {% for run in runs %}
     <tr>
-      <td><a href="/runs/{{ run.run_id }}">{{ run.run_id }}</a></td><td>{{ run.scenario_id }}</td><td>{{ run.sim_now }}</td>
-      <td>{% if run.outcome %}<span class="badge {{ run.outcome }}">{{ run.outcome }}</span>{% endif %}</td>
-      <td>{{ run.status }}</td><td class="small">{{ run.parent_run_id or "" }}</td>
+      <td><a class="mono" href="/runs/{{ run.run_id }}">{{ run.run_id }}</a></td><td>{{ run.scenario_id }}</td><td>{{ run.sim_now }}</td>
+      <td>{{ run.outcome or "" }}</td><td>{{ run.status }}</td><td class="mono">{{ run.parent_run_id or "" }}</td>
     </tr>
     {% endfor %}
   </table>
   {% else %}<p class="muted">No runs yet.</p>{% endif %}
+  </details>
 </div>
 {% endblock %}

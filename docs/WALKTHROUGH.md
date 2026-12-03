@@ -1,6 +1,9 @@
 # Demo walkthrough
 
-All screens use synthetic data. Screenshots were captured from `uv run dera serve` in demo mode.
+All screens use synthetic data. Screenshots were captured from `uv run dera serve` in demo mode. The layout
+follows the patterns described in [UI design notes](UI_DESIGN_NOTES.md): an exceptions-first dashboard, a
+plain-language status with a departure countdown, a suggested-path timeline, option cards built for
+comparison, and a sticky action rail.
 
 ## 1. Pick a scenario
 

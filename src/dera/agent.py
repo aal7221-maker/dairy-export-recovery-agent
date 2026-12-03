@@ -102,6 +102,7 @@ class RecoveryAgent:
         result = {
             "synthetic_notice": scenario.get("synthetic_notice", ""),
             "scenario_title": scenario["title"],
+            "shipment": _shipment_summary(ctx),
             "outcome": outcome,
             "explanation": explanation,
             "limits": AGENT_LIMITS,
@@ -393,6 +394,23 @@ def _missing_evidence_findings(missing: list[str]) -> list[Finding]:
             needs_human=True,
         )
     ]
+
+
+def _shipment_summary(ctx: Ctx) -> dict[str, Any]:
+    """Key facts for the page header (empty values when the records are missing)."""
+    order, ship = ctx.one("order"), ctx.one("shipment_plan")
+    data = order.data if order else {}
+    return {
+        "order_id": order.keys.get("order_id") if order else None,
+        "sku": data.get("sku"),
+        "description": data.get("description"),
+        "destination": data.get("destination"),
+        "quantity_cases": data.get("quantity_cases"),
+        "pallets": data.get("pallets"),
+        "customer": data.get("customer"),
+        "etd": ship.data.get("etd") if ship else None,
+        "sim_now": ctx.now.isoformat(),
+    }
 
 
 def _record_summary(r: Record) -> dict[str, Any]:

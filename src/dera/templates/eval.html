@@ -1,37 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Evaluation{% endblock %}
+{% block styles %}
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:18px; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow); }
+  .tile .k { color:var(--muted); font-size:12.5px; } .tile .v { font-size:24px; font-weight:700; margin-top:4px; }
+  .tile.good .v { color:var(--ok); } .tile.bad .v { color:var(--crit); }
+{% endblock %}
 {% block content %}
-<div class="banner">Evaluation on a small, hand-labelled set of synthetic scenarios (fresh in-memory database each time). It shows the agent
+<div class="eyebrow">Quality check</div>
+<h1>Evaluation</h1>
+<div class="notice" style="margin-top:10px">Evaluation on a small, hand-labelled set of synthetic scenarios (fresh in-memory database each time). It shows the agent
 behaves as specified on these cases; it is not evidence of real-world accuracy or business value. This page always uses the
-free deterministic demo provider; run <code>uv run dera eval</code> to evaluate a configured LLM provider.</div>
-<div class="card">
-  <h1>Evaluation</h1>
-  {% set t = report.totals %}
-  <table>
-    <tr><th>Metric</th><th>Value</th></tr>
-    <tr><td>Agent runs (initial + re-check)</td><td>{{ t.runs }}</td></tr>
-    <tr><td>Critical exceptions detected / missed</td><td>{{ t.critical_detected }} / {{ t.critical_missed }}</td></tr>
-    <tr><td>False alerts</td><td>{{ t.false_alerts }}</td></tr>
-    <tr><td>Outcome classification correct</td><td>{{ t.outcomes_correct }} / {{ t.runs }}</td></tr>
-    <tr><td>Options checked / constraint violations</td><td>{{ t.options_checked }} / {{ t.option_constraint_violations }}</td></tr>
-    <tr><td>Options marked feasible that labels say should not be</td><td>{{ t.unexpected_feasible_options }}</td></tr>
-    <tr><td>Tool calls (all runs)</td><td>{{ t.tool_calls }}</td></tr>
-    <tr><td>Max change-to-alert processing time</td><td>{{ t.max_processing_ms }} ms</td></tr>
-    <tr><td>LLM cost (all runs)</td><td>${{ t.llm_cost_usd }}</td></tr>
-  </table>
+free deterministic demo provider; run <span class="mono">uv run dera eval</span> to evaluate a configured LLM provider.</div>
+{% set t = report.totals %}
+<div class="tiles">
+  <div class="tile {{ 'good' if t.critical_missed == 0 else 'bad' }}"><div class="k">Critical exceptions missed</div><div class="v">{{ t.critical_missed }}</div><div class="small muted">{{ t.critical_detected }} detected</div></div>
+  <div class="tile {{ 'good' if t.false_alerts == 0 else 'bad' }}"><div class="k">False alerts</div><div class="v">{{ t.false_alerts }}</div></div>
+  <div class="tile {{ 'good' if t.outcomes_correct == t.runs else 'bad' }}"><div class="k">Outcomes correct</div><div class="v">{{ t.outcomes_correct }} / {{ t.runs }}</div></div>
+  <div class="tile {{ 'good' if t.option_constraint_violations == 0 else 'bad' }}"><div class="k">Option constraint violations</div><div class="v">{{ t.option_constraint_violations }}</div><div class="small muted">{{ t.options_checked }} options checked</div></div>
+  <div class="tile"><div class="k">Slowest change-to-alert</div><div class="v">{{ t.max_processing_ms }} ms</div><div class="small muted">{{ t.tool_calls }} tool calls · LLM ${{ t.llm_cost_usd }}</div></div>
 </div>
-<div class="card">
+<section class="card">
   <h2>Per scenario</h2>
   <table>
-    <tr><th>Scenario</th><th>Phase</th><th>Outcome (expected)</th><th>Critical detected</th><th>Missed</th><th>False alerts</th>
-        <th>Feasible confirmed</th><th>Infeasible withheld</th><th>Violations</th><th>Tool calls</th></tr>
+    <tr><th>Shipment</th><th>Phase</th><th>Outcome (expected)</th><th>Critical detected</th><th>Missed</th><th>False alerts</th>
+        <th>Workable confirmed</th><th>Infeasible withheld</th><th>Violations</th><th>Tool calls</th></tr>
     {% for sid, s in report.scenarios.items() %}{% for phase in ["initial", "after_update"] %}{% set p = s[phase] %}
-    <tr><td>{{ sid }}</td><td>{{ phase }}</td>
-      <td><span class="badge {{ p.outcome }}">{{ p.outcome }}</span><br><span class="small muted">{{ p.outcome_expected }}</span></td>
-      <td class="small">{{ p.critical_detected | join(", ") or "-" }}</td><td>{{ p.critical_missed | join(", ") or "-" }}</td>
-      <td>{{ p.false_alerts | join(", ") or "-" }}</td><td>{{ p.expected_feasible_confirmed }}</td><td>{{ p.expected_infeasible_withheld }}</td>
+    <tr><td><b>{{ sid }}</b></td><td>{{ phase.replace('_', ' ') }}</td>
+      <td><span class="pill tone-{{ 'ok' if p.outcome_ok else 'crit' }}">{{ '✓' if p.outcome_ok else '✕' }} {{ p.outcome }}</span><div class="small muted mono">{{ p.outcome_expected }}</div></td>
+      <td class="small mono">{{ p.critical_detected | join(", ") or "–" }}</td><td>{{ p.critical_missed | join(", ") or "–" }}</td>
+      <td>{{ p.false_alerts | join(", ") or "–" }}</td><td>{{ p.expected_feasible_confirmed }}</td><td>{{ p.expected_infeasible_withheld }}</td>
       <td>{{ p.constraint_violations | length }}</td><td>{{ p.metrics.tool_calls }}</td></tr>
     {% endfor %}{% endfor %}
   </table>
-</div>
+</section>
 {% endblock %}

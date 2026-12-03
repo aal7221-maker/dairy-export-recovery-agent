@@ -18,7 +18,7 @@
         "constraint_violations": {},
         "options_checked": 3,
         "metrics": {
-          "processing_ms": 1.9,
+          "processing_ms": 3.2,
           "tool_calls": 14,
           "llm_provider": "demo",
           "llm_calls": 0,
@@ -43,7 +43,7 @@
         "constraint_violations": {},
         "options_checked": 3,
         "metrics": {
-          "processing_ms": 1.8,
+          "processing_ms": 3.1,
           "tool_calls": 14,
           "llm_provider": "demo",
           "llm_calls": 0,
@@ -71,7 +71,7 @@
         "constraint_violations": {},
         "options_checked": 3,
         "metrics": {
-          "processing_ms": 1.4,
+          "processing_ms": 2.5,
           "tool_calls": 12,
           "llm_provider": "demo",
           "llm_calls": 0,
@@ -94,7 +94,7 @@
         "constraint_violations": {},
         "options_checked": 0,
         "metrics": {
-          "processing_ms": 1.0,
+          "processing_ms": 1.6,
           "tool_calls": 12,
           "llm_provider": "demo",
           "llm_calls": 0,
@@ -123,7 +123,7 @@
         "constraint_violations": {},
         "options_checked": 4,
         "metrics": {
-          "processing_ms": 2.4,
+          "processing_ms": 3.4,
           "tool_calls": 15,
           "llm_provider": "demo",
           "llm_calls": 0,
@@ -148,7 +148,7 @@
         "constraint_violations": {},
         "options_checked": 4,
         "metrics": {
-          "processing_ms": 2.0,
+          "processing_ms": 3.4,
           "tool_calls": 15,
           "llm_provider": "demo",
           "llm_calls": 0,
@@ -170,7 +170,7 @@
     "option_constraint_violations": 0,
     "unexpected_feasible_options": 0,
     "tool_calls": 82,
-    "max_processing_ms": 2.4,
+    "max_processing_ms": 3.4,
     "llm_cost_usd": 0.0
   }
 }
