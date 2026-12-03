@@ -267,6 +267,8 @@ def certificate_options(ctx: Ctx) -> list[Option]:
         conditions.append("Lot release / COA status is not evidenced.")
     elif lab.data["coa_status"] != "released" or parse_date(lab.data["coa_ready_date"]) > prep_by:
         blockers.append(f"COA for lot {lab.data['lot']} not released by {prep_by}.")
+    elif "coa_status" in lab.unverified():
+        conditions.append(f"COA release for lot {lab.data['lot']} was entered manually; confirm it in the lab system.")
     signed_est = ctx.add_bd(latest["cert_submit_by"], ctx.lead("cert_agency_bd"))
     feasibility = BLOCKED if blockers else (CONDITIONAL if conditions else FEASIBLE)
     submit_now = Option(

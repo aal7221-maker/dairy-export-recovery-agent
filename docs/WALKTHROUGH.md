@@ -49,6 +49,26 @@ At the bottom of each run page, a reviewer records their name, role, decision an
 unsupported options are refused. The decision lists which approvals on the option are still outstanding. The
 agent never records decisions itself.
 
-## 6. Evaluation
+## 6. What-if input: enter your own data
+
+Open any record from a run's **What-if input** panel and change it. Saving creates a new, marked version and
+re-runs the agent. Here the certificate request from scenario B is being edited:
+
+![Edit a record](screenshots/08_whatif_edit_record.png)
+
+Entering an earlier submission date (Dec 4) re-runs the agent, which reports `CERT_LEAD_TIME_INSUFFICIENT`
+as resolved.
+
+Typed-in approvals are different. Below, someone sets the scenario C label to "Legal approved, market CL" by
+hand. The agent records it, but treats it as **self-declared**: the label is still not approved, packaging is
+still late, and every print option stays conditional with the same dates as before. Only a record from the
+artwork workflow, like the simulated update in step 4, can change that.
+
+![Self-declared approval](screenshots/09_whatif_self_declared_approval.png)
+
+You can also paste an email. It is stored as a message, interpreted into claims (quotes checked verbatim),
+and the agent re-runs. **Reset** on the scenario list restores the original data.
+
+## 7. Evaluation
 
 ![Evaluation](screenshots/06_evaluation.png)

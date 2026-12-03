@@ -2,12 +2,60 @@
 {% block title %}{{ record.record_id }} v{{ record.version }}{% endblock %}
 {% block content %}
 <div class="banner">{{ notice }}</div>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
 <div class="card">
   <div class="small muted">Scenario {{ sid }} · {{ record.type }} · source system: {{ record.source_system }} · effective {{ record.effective_at }}</div>
-  <h1>{{ record.record_id }} <span class="muted">v{{ record.version }}</span></h1>
-  <p>Versions: {% for v in versions %}<a class="ev" href="/records/{{ sid }}/{{ v.record_id }}/{{ v.version }}">v{{ v.version }}</a>{% endfor %}</p>
-  <h3>Keys</h3><pre>{{ record.keys | tojson(indent=2) }}</pre>
+  <h1>{{ record.record_id }} <span class="muted">v{{ record.version }}</span>
+    {% if record.is_manual %}<span class="badge manual">manual entry</span>{% endif %}</h1>
+  <p>Versions: {% for v in versions %}<a class="ev" href="/records/{{ sid }}/{{ v.record_id }}/{{ v.version }}">v{{ v.version }}{% if v.is_manual %} ✎{% endif %}</a>{% endfor %}</p>
+  {% if record.is_manual %}
+  {% set m = record.data._manual %}
+  <p class="small">Entered by <b>{{ m.entered_by }}</b>{% if m.entered_at %} at {{ m.entered_at }}{% endif %}
+    {% if m.changed_fields %} · changed: {{ m.changed_fields | join(", ") }}{% endif %}
+    {% if m.note %}<br>Note: "{{ m.note }}"{% endif %}</p>
+  {% if m.unverified %}<p class="error small">Self-declared, not verified: {% for k, v in m.unverified.items() %}{{ k }} = {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}.
+    The agent will not treat these as approvals or as export-list eligibility.</p>{% endif %}
+  {% endif %}
   <h3>Data</h3><pre>{{ record.data | tojson(indent=2) }}</pre>
-  <p><a href="javascript:history.back()">Back</a></p>
+  <details><summary>Keys</summary><pre>{{ record.keys | tojson(indent=2) }}</pre></details>
 </div>
+
+{% if fields %}
+<div class="card" id="edit">
+  <h2>What-if: edit this record</h2>
+  {% if record.version != latest.version %}
+    <p class="muted">This is an older version. <a href="/records/{{ sid }}/{{ latest.record_id }}/{{ latest.version }}#edit">Edit the latest version (v{{ latest.version }})</a>.</p>
+  {% else %}
+  <p class="small muted">Saving creates <b>v{{ record.version + 1 }}</b> marked as manual entry; earlier versions are kept. The agent then re-runs
+    and shows what changed. Use this for what-if checks: in real use, corrections belong in the source system (ERP, PLM, WMS).
+    Approvals, export-list entries and COA releases typed here are treated as <b>self-declared</b> and cannot make an option feasible.</p>
+  <form method="post" action="/records/{{ sid }}/{{ record.record_id }}/{{ record.version }}/edit">
+    <div class="grid">
+    {% for f in fields %}
+      <label>{{ f.spec.name }}{% if f.spec.optional %} <span class="muted small">(optional)</span>{% endif %}
+        {% if f.spec.kind == "choice" %}
+          <select name="{{ f.spec.name }}">{% for c in f.spec.choices %}<option {% if c == f.value %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        {% elif f.spec.kind == "tristate" %}
+          <select name="{{ f.spec.name }}">{% for c in ["yes", "no", "unknown"] %}<option {% if c == f.value %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        {% elif f.spec.kind == "date" %}
+          <input type="date" name="{{ f.spec.name }}" value="{{ f.value }}">
+        {% elif f.spec.kind in ["int", "float"] %}
+          <input type="number" min="0" step="{{ '1' if f.spec.kind == 'int' else 'any' }}" name="{{ f.spec.name }}" value="{{ f.value }}">
+        {% else %}
+          <input name="{{ f.spec.name }}" value="{{ f.value }}">
+        {% endif %}
+        {% if f.spec.help %}<span class="small muted">{{ f.spec.help }}</span>{% endif %}
+      </label>
+    {% endfor %}
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <label>Your name (for the audit trail)<input name="entered_by" required value="{{ form.entered_by or '' }}"></label>
+      <label>Why / source of this information<input name="note" value="{{ form.note or '' }}"></label>
+    </div>
+    <p><button>Save as v{{ record.version + 1 }} and re-run agent</button></p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+<p><a href="javascript:history.back()">Back</a></p>
 {% endblock %}

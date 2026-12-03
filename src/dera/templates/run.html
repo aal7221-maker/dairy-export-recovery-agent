@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% macro evlinks(refs) -%}
-  {% for e in refs %}<a class="ev" href="/records/{{ run.scenario_id }}/{{ e.record_id }}/{{ e.version }}" title="{{ e.record_type }}">{{ e.record_id }} v{{ e.version }}{% if e.field %} · {{ e.field }}{% endif %}</a>{% endfor %}
+  {% for e in refs %}{% set is_manual = (e.record_id ~ " v" ~ e.version) in (r.manual_refs or []) %}<a class="ev{% if is_manual %} manual-ev{% endif %}" {% if is_manual %}title="manual entry (what-if)"{% endif %} href="/records/{{ run.scenario_id }}/{{ e.record_id }}/{{ e.version }}" title="{{ e.record_type }}">{{ e.record_id }} v{{ e.version }}{% if is_manual %} ✎{% endif %}{% if e.field %} · {{ e.field }}{% endif %}</a>{% endfor %}
 {%- endmacro %}
 {% block title %}{{ run.run_id }} · {{ r.outcome }}{% endblock %}
 {% block content %}
@@ -12,6 +12,8 @@
     {% if run.parent_run_id %} · re-check of <a href="/runs/{{ run.parent_run_id }}">{{ run.parent_run_id }}</a>{% endif %}</div>
   <h1>{{ r.scenario_title }}</h1>
   <p><span class="badge {{ r.outcome }}">{{ r.outcome }}</span> &nbsp; Status: <b>{{ run.status }}</b></p>
+  {% if r.manual_refs %}<p><span class="badge manual">what-if data</span> This run uses manually entered records
+    ({{ r.manual_refs | join(", ") }}), marked ✎ below. <a href="/">Reset the scenario</a> to return to the original data.</p>{% endif %}
   <p><b>Trigger:</b> {{ run.trigger.summary }} <span class="muted small">(received {{ run.trigger.received_at }})</span></p>
   {% if r.recheck_diff %}
   <p><b>Re-check result:</b> resolved {{ r.recheck_diff.resolved | join(", ") or "none" }}; still open
@@ -104,6 +106,29 @@
       <button class="secondary">Apply update and re-check this exception</button>
     </form>
   {% elif not children %}<p class="muted">No further simulated updates for this scenario.</p>{% endif %}
+</div>
+
+<div class="card" id="whatif">
+  <h2>What-if input</h2>
+  <p class="small muted">Change the data and the agent re-runs, showing which findings were resolved or are new. Every edit is saved as a new,
+  marked version with your name; nothing is overwritten. Approvals, export-list entries and COA releases you type are treated as
+  self-declared and cannot make an option feasible.</p>
+  <h3>Edit a record</h3>
+  <p>{% for e in editable %}<a class="ev{% if e.record.is_manual %} manual-ev{% endif %}" href="/records/{{ run.scenario_id }}/{{ e.record.record_id }}/{{ e.record.version }}#edit">✎ {{ e.type }}: {{ e.record.record_id }} v{{ e.record.version }}</a> {% endfor %}</p>
+  <h3 style="margin-top:12px">Paste an email</h3>
+  <form method="post" action="/scenarios/{{ run.scenario_id }}/messages">
+    <input type="hidden" name="from_run" value="{{ run.run_id }}">
+    <div class="grid">
+      <label>Your name (for the audit trail)<input name="entered_by" required></label>
+      <label>From<input name="sender" placeholder="planner@example.com"></label>
+      <label>Subject<input name="subject"></label>
+    </div>
+    <label>Email text<textarea name="body" rows="4" required placeholder="e.g. Line 3 at Plant 101 is down for maintenance until Jan 20."></textarea></label>
+    <p><button class="secondary">Add email and re-run agent</button>
+    {% if run.llm_provider == "demo" %}<span class="small muted">Demo provider: only a few phrasings are recognised (e.g. "Plant 101 is down for
+      maintenance until Jan 20", "proofs ... expected Dec 18", "needs 3 business days after proofs", "ask USDA to expedite").
+      Set <code>DERA_LLM_PROVIDER=anthropic</code> for real interpretation. Unrecognised text is stored but yields no claims.</span>{% endif %}</p>
+  </form>
 </div>
 
 <div class="card">

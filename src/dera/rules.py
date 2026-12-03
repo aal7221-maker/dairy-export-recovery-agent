@@ -101,10 +101,23 @@ def first_sailing(ctx: Ctx, pack: date, signed: date) -> date | None:
 
 
 def estimate_label_approval(ctx: Ctx) -> tuple[date | None, bool, list[str], list[EvidenceRef]]:
-    """Return (date, is_estimate, notes, evidence) for final label approval."""
+    """Return (date, is_estimate, notes, evidence) for final label approval.
+
+    A self-declared (manually typed) approval is not used as a date: the estimate falls back to the
+    same sources as an unapproved label, so typing "approved" cannot move the timeline.
+    """
     label = ctx.one("label_artwork")
     d = label.data
-    if d.get("qa_status") == "approved" and d.get("legal_status") == "approved":
+    self_declared = _self_declared_approvals(label)
+    notes = (
+        [
+            f"{', '.join(self_declared)} entered manually in {label.record_id} v{label.version} "
+            "(self-declared, not verified in the artwork workflow); dates below ignore it."
+        ]
+        if self_declared
+        else []
+    )
+    if not self_declared and d.get("qa_status") == "approved" and d.get("legal_status") == "approved":
         approved = parse_date(d.get("legal_approved_date") or label.effective_at)
         return (
             approved,
@@ -116,7 +129,7 @@ def estimate_label_approval(ctx: Ctx) -> tuple[date | None, bool, list[str], lis
         return (
             parse_date(d["expected_final_approval"]),
             True,
-            ["Expected approval date from label record."],
+            [*notes, "Expected approval date from label record."],
             [label.ref("expected_final_approval")],
         )
     proofs, review = ctx.claims_of("artwork_proof_date"), ctx.claims_of("legal_review_business_days")
@@ -127,11 +140,11 @@ def estimate_label_approval(ctx: Ctx) -> tuple[date | None, bool, list[str], lis
             f'ESTIMATE from email: proofs {proof_day} ("{proofs[-1].quote}") + {review_days} business days '
             f'Legal review ("{review[-1].quote}") = {estimate}. Confirm with Legal.'
         )
-        return estimate, True, [note], [proofs[-1].source, review[-1].source]
+        return estimate, True, [*notes, note], [proofs[-1].source, review[-1].source]
     return (
         None,
         True,
-        ["No approval date or estimate found in records or messages."],
+        [*notes, "No verified approval date or estimate found in records or messages."],
         [label.ref("expected_final_approval")],
     )
 
@@ -155,12 +168,23 @@ def needs_new_packaging(ctx: Ctx) -> bool:
     )
 
 
+def _self_declared_approvals(label: Record) -> list[str]:
+    """Approval fields set to 'approved' (or markets added) only by manual entry."""
+    unverified = label.unverified()
+    return [f for f in ("qa_status", "legal_status", "approved_markets") if f in unverified]
+
+
 def label_is_approved(label: Record, destination: str) -> bool:
+    """Approved by QA and Legal for this market, from a verified (non-manual) source."""
     d = label.data
+    unverified = label.unverified()
     return (
         d.get("qa_status") == "approved"
         and d.get("legal_status") == "approved"
         and destination in d.get("approved_markets", [])
+        and "qa_status" not in unverified
+        and "legal_status" not in unverified
+        and destination not in unverified.get("approved_markets", [])
     )
 
 
@@ -209,15 +233,23 @@ def check_identifiers(ctx: Ctx) -> list[Finding]:
                 hold=True,
             )
         )
-    if est not in xl.data["establishments"]:
+    manually_listed = est in xl.unverified().get("establishments", [])
+    if est not in xl.data["establishments"] or manually_listed:
         rule2, refs2 = market_rule(ctx, "ESTABLISHMENT_LISTED")
+        how = (
+            f"{est} appears in {xl.record_id} v{xl.version} only through a manual entry; verify it against the "
+            "current official list."
+            if manually_listed
+            else f"Snapshot {xl.record_id} v{xl.version} dated {xl.data['snapshot_date']} lists "
+            f"{', '.join(xl.data['establishments'])}."
+        )
         findings.append(
             Finding(
                 "PLANT_NOT_ON_EXPORT_LIST",
                 "critical",
-                f"{est} is not on the {xl.data['destination']} export list snapshot",
-                f"Snapshot {xl.record_id} v{xl.version} dated {xl.data['snapshot_date']} lists "
-                f"{', '.join(xl.data['establishments'])}. Market eligibility of {est} is unverified. {rule_note(rule2)}",
+                f"{est} is not on the {xl.data['destination']} export list snapshot"
+                + (" (manual entry only)" if manually_listed else ""),
+                f"{how} Market eligibility of {est} is unverified. {rule_note(rule2)}",
                 (xl.ref("establishments"), reg.ref(f"plants.{plant}.establishment_number")) + tuple(refs2),
                 (FDA_EXPORT_LISTS, USDA_DAIRY_EXPORTS),
                 needs_human=True,
@@ -299,7 +331,12 @@ def check_label_and_packaging(ctx: Ctx) -> list[Finding]:
                 f"Label for {dest} is not approved",
                 f"{label.record_id} v{label.version} ({label.data.get('artwork_version')}): QA {label.data.get('qa_status')}, "
                 f"Legal {label.data.get('legal_status')}, approved markets {label.data.get('approved_markets')}. "
-                "Packaging cannot be printed or used for this market until QA and Legal approve it.",
+                "Packaging cannot be printed or used for this market until QA and Legal approve it."
+                + (
+                    f" Self-declared by manual entry (not verified): {', '.join(_self_declared_approvals(label))}."
+                    if _self_declared_approvals(label)
+                    else ""
+                ),
                 (label.ref("qa_status"), label.ref("legal_status"), label.ref("approved_markets")),
                 needs_human=True,
             )

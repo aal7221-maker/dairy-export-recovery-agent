@@ -50,6 +50,10 @@ flowchart LR
   it, but nothing evidences that it exists.
 - **Contradictions are not resolved silently.** When an email and a maintenance ticket disagree, the option is
   computed under both dates. It is only feasible if both give the same sailing.
+- **Manual what-if input is a separate, marked path.** The UI can add record versions or pasted emails
+  (`manual.py`). They are validated, attributed to a named person, never overwrite earlier versions, and
+  trigger a re-run with a resolved/open/new diff. Values that would grant approval or eligibility are stored
+  as `unverified`, and the rules ignore them for feasibility and dates. The agent itself still never writes.
 - **Read-only by construction.** The tool registry has no write, submit, book or send tools.
 - **Event source is simulated.** In a pilot, events would come from PLM/PIM change notifications, ERP/MES plan
   changes, or a mailbox watcher. The agent would read through APIs or exports of those systems rather than

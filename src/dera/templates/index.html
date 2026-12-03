@@ -15,11 +15,18 @@ other company. The agent is read-only: it never declares compliance, approves la
       <td><b>{{ sid }}</b></td>
       <td>{{ s.title }}</td>
       <td class="small">{{ s.event.summary }}<br><span class="muted">received {{ s.event.received_at }}</span></td>
-      <td><form method="post" action="/scenarios/{{ sid }}/run"><button>Run agent</button></form></td>
+      <td style="white-space:nowrap">
+        <form class="inline" method="post" action="/scenarios/{{ sid }}/run"><button>Run agent</button></form>
+        <form class="inline" method="post" action="/scenarios/{{ sid }}/reset"
+              onsubmit="return confirm('Discard manual edits, simulated updates and runs for scenario {{ sid }}?')">
+          <button class="secondary">Reset</button></form>
+      </td>
     </tr>
     {% endfor %}
   </table>
-  <p class="small muted">Running a scenario reloads its base records, so earlier simulated updates for that scenario are discarded.</p>
+  <p class="small muted"><b>Run agent</b> uses the scenario's current data, including simulated updates and your what-if edits.
+  <b>Reset</b> restores the original synthetic data. To enter your own data, open a run and use the <b>What-if input</b> panel
+  (edit any record, or paste an email).</p>
 </div>
 
 <div class="card">

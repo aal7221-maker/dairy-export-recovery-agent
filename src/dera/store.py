@@ -73,6 +73,11 @@ class Store:
             for rec in scenario["records"]:
                 self._insert_record(sid, rec)
 
+    def insert_record(self, scenario_id: str, rec: dict[str, Any]) -> None:
+        """Add one new record version (used for manual what-if input). Never overwrites."""
+        with self.conn:
+            self._insert_record(scenario_id, rec)
+
     def _insert_record(self, scenario_id: str, rec: dict[str, Any]) -> None:
         self.conn.execute(
             "INSERT INTO records VALUES (?,?,?,?,?,?,?,?)",

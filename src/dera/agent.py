@@ -110,6 +110,9 @@ class RecoveryAgent:
             "rejected_claims": state.rejected_claims,
             "evidence": {t: [_record_summary(r) for r in recs] for t, recs in state.records.items()},
             "missing_evidence": missing,
+            "manual_refs": sorted(
+                f"{r.record_id} v{r.version}" for recs in state.records.values() for r in recs if r.is_manual
+            ),
             "findings": findings_json,
             "options": options_json,
             "metrics": {
@@ -145,26 +148,63 @@ class RecoveryAgent:
         self.store.audit(
             run_id, "monitor", "update_applied", {"update_id": update["update_id"], "label": update["label"]}
         )
+        refs = [{"record_id": r["record_id"], "version": r["version"]} for r in update["records"]]
+        trigger = self._follow_up_trigger(
+            scenario_id, update["update_id"], update["received_at"], f"Re-check after update: {update['label']}.", refs
+        )
+        return self._rerun(run, scenario_id, trigger, parse_date(update["received_at"]))
+
+    def run_after_manual_input(self, scenario_id: str, record: Record, summary: str) -> str:
+        """Re-run the scenario after a manual what-if edit, compared with the latest run (if any)."""
+        runs = self.store.list_runs(scenario_id)
+        parent = self.store.get_run(runs[0]["run_id"]) if runs else None
+        now = parse_date(parent["sim_now"]) if parent else parse_date(self.scenarios[scenario_id]["now"])
+        if parent:
+            self.store.audit(
+                parent["run_id"],
+                "human",
+                "manual_input",
+                {"record": f"{record.record_id} v{record.version}", "summary": summary},
+            )
+        trigger = self._follow_up_trigger(
+            scenario_id,
+            f"MANUAL-{record.record_id}-v{record.version}",
+            now.isoformat(),
+            f"Manual what-if input: {summary}",
+            [{"record_id": record.record_id, "version": record.version}],
+        )
+        trigger["manual"] = True
+        return self._rerun(parent, scenario_id, trigger, now)
+
+    def _follow_up_trigger(
+        self, scenario_id: str, event_id: str, received_at: str, summary: str, refs: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         original = self.scenarios[scenario_id]["event"]
-        trigger = {
-            "event_id": update["update_id"],
+        return {
+            "event_id": event_id,
             "type": original["type"],
-            "received_at": update["received_at"],
-            "change_effective_at": update["received_at"],
+            "received_at": received_at,
+            "change_effective_at": received_at,
             "context": original["context"],
-            "summary": f"Re-check after update: {update['label']}.",
-            "record_refs": [{"record_id": r["record_id"], "version": r["version"]} for r in update["records"]],
+            "summary": summary,
+            "record_refs": refs,
         }
-        new_id = self.run(scenario_id, trigger=trigger, now=parse_date(update["received_at"]), parent_run_id=run_id)
+
+    def _rerun(self, parent: dict[str, Any] | None, scenario_id: str, trigger: dict[str, Any], now: date) -> str:
+        """Run again and, when there is a previous run, record which findings were resolved/new."""
+        parent_id = parent["run_id"] if parent else None
+        new_id = self.run(scenario_id, trigger=trigger, now=now, parent_run_id=parent_id)
+        if parent is None:
+            return new_id
         new_run = self.store.get_run(new_id)
-        before = {f["code"] for f in run["result"].get("findings", [])}
+        before = {f["code"] for f in parent["result"].get("findings", [])}
         after = {f["code"] for f in new_run["result"]["findings"]}
         diff = {"resolved": sorted(before - after), "still_open": sorted(before & after), "new": sorted(after - before)}
         new_run["result"]["recheck_diff"] = diff
         self.store.finish_run(new_id, new_run["status"], new_run["outcome"], new_run["result"])
         self.store.audit(new_id, "monitor", "recheck_diff", diff)
-        if run["status"] in ("AWAITING_HUMAN_REVIEW", "DECISION_RECORDED"):
-            self.store.set_status(run_id, "SUPERSEDED")
+        if parent["status"] in ("AWAITING_HUMAN_REVIEW", "DECISION_RECORDED"):
+            self.store.set_status(parent_id, "SUPERSEDED")
         return new_id
 
     # ------------------------------------------------------------------

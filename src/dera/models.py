@@ -41,6 +41,15 @@ class Record:
     def ref(self, field_path: str | None = None) -> EvidenceRef:
         return EvidenceRef(self.record_id, self.version, self.type, field_path)
 
+    @property
+    def is_manual(self) -> bool:
+        """True when this version was typed in through the UI rather than read from a source system."""
+        return bool(self.data.get("_manual"))
+
+    def unverified(self) -> dict[str, Any]:
+        """Approval or eligibility values that were self-declared by manual entry."""
+        return dict((self.data.get("_manual") or {}).get("unverified", {}))
+
 
 @dataclass(frozen=True)
 class Claim:

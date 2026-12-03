@@ -58,6 +58,26 @@ This writes [reports/eval_report.md](reports/eval_report.md) and `reports/eval_r
 
 Walkthrough with screenshots: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
 
+## Entering your own data (what-if input)
+
+In the web UI, every run page has a **What-if input** panel:
+
+- **Edit a record.** Open any record, such as the certificate request, label, export list, lead times or
+  printer quote, then change fields in the form and save. The edit is validated: real dates, non-negative
+  numbers, allowed choices, and departure dates that match a listed sailing. It is saved as a **new version**
+  marked "manual entry" with your name; earlier versions are kept. The agent then re-runs and shows which
+  findings were resolved, are still open, or are new.
+- **Paste an email.** It is stored as a message record and interpreted into claims, with each quote checked
+  against the text. The demo provider recognises only a few phrasings; set `DERA_LLM_PROVIDER=anthropic` to
+  interpret free text.
+- **Self-declared values.** Approvals (QA/Legal "approved", added approved markets), export-list entries and
+  COA releases typed by hand are treated as **self-declared**. The agent shows them, but they never make an
+  option feasible or shorten a timeline, because only the source system can grant them.
+- **Reset** on the scenario list restores the original synthetic data.
+
+This is a what-if and demo tool. In real use, corrections belong in the source systems (ERP, PLM, WMS),
+which the agent only reads. Keep using fictional values here, and don't enter real company or customer data.
+
 ## Using a real LLM (optional)
 
 ```powershell
@@ -95,6 +115,7 @@ uv run ruff check .; uv run ruff format --check .
 | `src/dera/llm.py` | LLM interface: `DemoLLM` and `AnthropicLLM` |
 | `src/dera/agent.py` | Bounded agent loop, evidence checklist, re-check |
 | `src/dera/review.py` | Human decisions (the only way an option gets chosen) |
+| `src/dera/manual.py` | What-if input: validated manual record versions and pasted emails |
 | `src/dera/evaluation.py`, `data/eval/labels.json` | Labelled evaluation |
 | `src/dera/web.py`, `templates/` | FastAPI + Jinja2 UI |
 
