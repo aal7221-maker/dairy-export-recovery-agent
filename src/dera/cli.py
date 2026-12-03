@@ -55,7 +55,7 @@ def _print_run(store: Store, run_id: str) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="dera", description="Dairy Export Recovery Agent (synthetic demo)")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    demo = sub.add_parser("demo", help="Run scenario(s) and print the agent trace")
+    demo = sub.add_parser("demo", help="Reload scenario(s) from data/, run the agent and print the trace")
     demo.add_argument("scenario", nargs="?", default="all", help="A, B, C or all")
     demo.add_argument("--recheck", action="store_true", help="Also apply the simulated update and re-check")
     sub.add_parser("eval", help="Run the labelled evaluation and write reports/")
@@ -79,6 +79,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Reloaded {len(scenarios)} scenarios into {settings.db_path}")
     elif args.cmd == "demo":
         ids = list(scenarios) if args.scenario.lower() == "all" else [args.scenario.upper()]
+        unknown = [sid for sid in ids if sid not in scenarios]
+        if unknown:
+            parser.error(f"unknown scenario {unknown[0]!r}; choose from {', '.join(scenarios)} or all")
         for sid in ids:
             store.load_scenario(scenarios[sid])
             run_id = agent.run(sid)
@@ -86,7 +89,9 @@ def main(argv: list[str] | None = None) -> None:
             if args.recheck:
                 _print_run(store, agent.recheck(run_id))
     elif args.cmd == "eval":
-        report = evaluate(store, agent, settings.data_dir / "eval" / "labels.json")
+        # Fresh in-memory store: evaluation reloads scenarios and must not wipe the user's runs or edits.
+        eval_agent = RecoveryAgent(Store(":memory:"), agent.llm, scenarios)
+        report = evaluate(eval_agent.store, eval_agent, settings.data_dir / "eval" / "labels.json")
         out = PROJECT_ROOT / "reports"
         out.mkdir(exist_ok=True)
         (out / "eval_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

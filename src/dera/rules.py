@@ -171,7 +171,7 @@ def needs_new_packaging(ctx: Ctx) -> bool:
 def _self_declared_approvals(label: Record) -> list[str]:
     """Approval fields set to 'approved' (or markets added) only by manual entry."""
     unverified = label.unverified()
-    return [f for f in ("qa_status", "legal_status", "approved_markets") if f in unverified]
+    return [f for f in ("qa_status", "legal_status", "approved_markets", "establishment_number") if f in unverified]
 
 
 def label_is_approved(label: Record, destination: str) -> bool:
@@ -184,6 +184,7 @@ def label_is_approved(label: Record, destination: str) -> bool:
         and destination in d.get("approved_markets", [])
         and "qa_status" not in unverified
         and "legal_status" not in unverified
+        and "establishment_number" not in unverified
         and destination not in unverified.get("approved_markets", [])
     )
 
@@ -214,14 +215,21 @@ def check_identifiers(ctx: Ctx) -> list[Finding]:
     findings: list[Finding] = []
     rule, rule_refs = market_rule(ctx, "IDENTIFIER_MATCH")
     label_est = label.data.get("establishment_number")
-    if label_est != est:
+    label_est_typed = "establishment_number" in label.unverified()
+    if label_est != est or label_est_typed:
+        rule_text = rule_note(rule)
+        if label_est_typed:
+            rule_text = (
+                f"The printed number {label_est} was changed by manual entry; changed artwork needs QA and Legal "
+                f"approval before it counts. {rule_text}"
+            )
         findings.append(
             Finding(
                 "LABEL_PLANT_MISMATCH",
                 "critical",
                 "Producing plant does not match the plant number on the approved label",
                 f"{prod.record_id} v{prod.version} assigns production to {plant} ({est}); label "
-                f"{label.record_id} v{label.version} prints {label_est}. {rule_note(rule)}",
+                f"{label.record_id} v{label.version} prints {label_est}. {rule_text}",
                 (
                     prod.ref("plant_id"),
                     reg.ref(f"plants.{plant}.establishment_number"),
@@ -280,9 +288,9 @@ def check_certificate_timing(ctx: Ctx) -> list[Finding]:
     cert, ship, lt = ctx.one("certificate_request"), ctx.one("shipment_plan"), ctx.one("lead_times")
     etd = ctx.etd()
     status = cert.data["status"]
-    if status == "issued":
+    if status == "issued" and "status" not in cert.unverified():
         return []
-    if status == "submitted":
+    if status in ("submitted", "issued"):  # a manually typed "issued" is only as good as its submission date
         submit, field_name = parse_date(cert.data["submitted_date"]), "submitted_date"
     elif cert.data.get("planned_submit_date"):
         submit, field_name = parse_date(cert.data["planned_submit_date"]), "planned_submit_date"

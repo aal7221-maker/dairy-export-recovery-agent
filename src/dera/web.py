@@ -3,6 +3,7 @@ record human decisions."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from pathlib import Path
 
@@ -13,8 +14,9 @@ from fastapi.templating import Jinja2Templates
 from .agent import RecoveryAgent
 from .bizdays import parse_date
 from .cli import build
+from .config import load_settings
 from .evaluation import evaluate
-from .llm import make_llm
+from .llm import DemoLLM
 from .manual import EDITABLE, ManualInputError, add_manual_message, create_manual_version, editable_fields, form_value
 from .review import DECISIONS, ROLES, ReviewError, record_decision
 from .scenarios import next_update
@@ -25,15 +27,20 @@ TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -> FastAPI:
     if store is None or agent is None:
-        settings, _scenarios, store, agent = build()
-    else:
-        settings = None
+        _settings, _scenarios, store, agent = build()
     scenarios = agent.scenarios
     for sid, scenario in scenarios.items():
         if store.latest(sid, "order") is None:
             store.load_scenario(scenario)
 
     app = FastAPI(title="Dairy Export Recovery Agent (synthetic demo)")
+    request_lock = asyncio.Lock()
+
+    @app.middleware("http")
+    async def one_request_at_a_time(request: Request, call_next):
+        """The store shares one SQLite connection; serialise requests so concurrent clicks cannot collide."""
+        async with request_lock:
+            return await call_next(request)
 
     def _scenario_or_404(sid: str) -> dict:
         if sid not in scenarios:
@@ -157,15 +164,10 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
 
     @app.get("/eval", response_class=HTMLResponse)
     def show_eval(request: Request):
-        provider = settings.llm_provider if settings else agent.llm.name
-        eval_store = Store(":memory:")
-        eval_agent = RecoveryAgent(
-            eval_store,
-            make_llm(provider, getattr(settings, "llm_model", ""), getattr(settings, "llm_effort", "medium")),
-            scenarios,
-        )
-        labels = (settings.data_dir if settings else Path("data")) / "eval" / "labels.json"
-        report = evaluate(eval_store, eval_agent, labels)
+        # Always the free deterministic provider: a page view must never trigger paid LLM calls.
+        # `uv run dera eval` evaluates the configured provider instead.
+        eval_agent = RecoveryAgent(Store(":memory:"), DemoLLM(), scenarios)
+        report = evaluate(eval_agent.store, eval_agent, load_settings().data_dir / "eval" / "labels.json")
         return TEMPLATES.TemplateResponse(request, "eval.html", {"report": report})
 
     def _render_record(

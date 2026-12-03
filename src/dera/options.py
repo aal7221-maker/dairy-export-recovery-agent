@@ -103,8 +103,9 @@ def _revert_option(ctx: Ctx, approved_plant: str) -> Option:
             evidence=tuple(evidence),
         )
     runs = []
+    earliest_pack = ctx.add_bd(ctx.now, 1)  # cannot re-plan packing into the past
     for end, refs in sorted(candidates.items()):
-        pack = ctx.add_bd(end, 1)
+        pack = max(ctx.add_bd(end, 1), earliest_pack)
         chain = cert_chain_from_pack(ctx, pack)
         runs.append((end, pack, chain, first_sailing(ctx, pack, chain["cert_signed_est"])))
         evidence.extend(refs)
@@ -113,17 +114,24 @@ def _revert_option(ctx: Ctx, approved_plant: str) -> Option:
     etd = worst[3]
     cost, breakdown = delay_cost(ctx, etd, worst[1]) if etd else (None, {})
     robust = len(sailings) == 1 and etd is not None
+    no_sailing = sailings == {None}
     conflict_note = f"Evaluated under maintenance end dates {', '.join(str(r[0]) for r in runs)}; " + (
         "same sailing either way." if robust else "result depends on which date is right."
     )
+    if no_sailing:
+        feasibility, blockers, conditions = BLOCKED, ("No listed sailing fits after the maintenance window.",), ()
+    elif robust:
+        feasibility, blockers, conditions = FEASIBLE, (), ()
+    else:
+        feasibility, blockers, conditions = CONDITIONAL, (), ("Confirm the maintenance end date with planning.",)
     return Option(
         option_id="revert_to_approved_plant",
         title=f"Return production to {approved_plant} after maintenance (matches approved label)",
         action=f"Re-schedule packing at {approved_plant} for {worst[1]}; keep label and certificate on the listed plant.",
         owner="Production planning, with QA",
         addresses=("LABEL_PLANT_MISMATCH", "PLANT_NOT_ON_EXPORT_LIST"),
-        feasibility=FEASIBLE if robust else CONDITIONAL,
-        latest_action_date=_iso(ctx.sub_bd(min(r[1] for r in runs), 1)),
+        feasibility=feasibility,
+        latest_action_date=_iso(max(ctx.now, ctx.sub_bd(min(r[1] for r in runs), 1))),
         resulting_etd=_iso(etd),
         delay_days=_delay(ctx, etd),
         est_cost_usd=cost,
@@ -134,7 +142,8 @@ def _revert_option(ctx: Ctx, approved_plant: str) -> Option:
             AGENCY_ASSUMPTION,
             conflict_note,
         ),
-        conditions=() if robust else ("Confirm the maintenance end date with planning.",),
+        blockers=blockers,
+        conditions=conditions,
         evidence=tuple(evidence + [ctx.one("lead_times").ref("cert_agency_bd")]),
         timeline=_timeline(
             pack=worst[1], cert_submit=worst[2]["cert_submit"], cert_signed_est=worst[2]["cert_signed_est"], etd=etd
@@ -152,11 +161,15 @@ def _new_plant_option(ctx: Ctx, findings: list[Finding]) -> Option:
             f"{est} is not on export list snapshot {xl.record_id} v{xl.version} ({xl.data['snapshot_date']}): "
             "market eligibility unverified."
         )
-    if label.data["establishment_number"] != est:
+    if label.data["establishment_number"] != est or "establishment_number" in label.unverified():
         blockers.append(
             f"No approved label prints {est}; {label.record_id} v{label.version} prints "
-            f"{label.data['establishment_number']}. A new label needs QA and Legal approval."
+            f"{label.data['establishment_number']}"
+            + (" (typed by manual entry)" if "establishment_number" in label.unverified() else "")
+            + ". A new label needs QA and Legal approval."
         )
+    if est in xl.unverified().get("establishments", []):
+        blockers.append(f"{est} is on the export list only through a manual entry: market eligibility unverified.")
     pack = parse_date(prod.data["pack_date"])
     chain = cert_chain_from_pack(ctx, pack)
     etd = first_sailing(ctx, pack, chain["cert_signed_est"])
@@ -204,6 +217,9 @@ def _split_option(ctx: Ctx, approved_plant: str, revert: Option) -> Option | Non
         feasibility, blockers = BLOCKED, ("Certificate for the on-hand lot cannot be signed before the original ETD.",)
     else:
         feasibility, blockers = (FEASIBLE if revert.feasibility == FEASIBLE else CONDITIONAL), ()
+    balance_conditions = revert.conditions + (
+        () if balance_etd else ("No listed sailing found for the balance; it needs a separate plan.",)
+    )
     lot_names = ", ".join(fg.data["lot"] for fg in lots)
     return Option(
         option_id="split_shipment_from_inventory",
@@ -225,7 +241,7 @@ def _split_option(ctx: Ctx, approved_plant: str, revert: Option) -> Option | Non
             AGENCY_ASSUMPTION,
         ),
         blockers=blockers,
-        conditions=revert.conditions,
+        conditions=balance_conditions,
         evidence=tuple(fg.ref("cases") for fg in lots) + (ctx.one("shipment_plan").ref("extra_container_usd"),),
         timeline=_timeline(
             cert_prep_start_by=prep_by,

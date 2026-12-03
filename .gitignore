@@ -9,6 +9,10 @@ wheels/
 # Virtual environments
 .venv
 
+# Test coverage output
+.coverage
+htmlcov/
+
 # Local runtime data (SQLite run store)
 var/
 .env

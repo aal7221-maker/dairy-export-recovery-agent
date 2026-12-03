@@ -35,9 +35,9 @@ def record_decision(
     if not decided_by.strip():
         raise ReviewError("Reviewer name is required")
     if role not in ROLES:
-        raise ReviewError(f"Role must be one of {ROLES}")
+        raise ReviewError(f"Role must be one of: {', '.join(ROLES)}")
     if decision not in DECISIONS:
-        raise ReviewError(f"Decision must be one of {DECISIONS}")
+        raise ReviewError(f"Decision must be one of: {', '.join(DECISIONS)}")
     outstanding: list[str] = []
     if decision == "select_option":
         options = {o["option_id"]: o for o in run["result"].get("options", [])}
@@ -47,6 +47,8 @@ def record_decision(
         if option["feasibility"] in (BLOCKED, UNSUPPORTED):
             raise ReviewError(f"Option '{option_id}' is {option['feasibility']} and cannot be selected")
         outstanding = [a for a in option["approvals_required"] if not a.startswith(role)]
+        # A conditional option can be chosen, but its unmet conditions stay on record as outstanding.
+        outstanding += [f"Condition: {c}" for c in option.get("conditions", [])]
     store.add_decision(run_id, decided_by.strip(), role, decision, option_id, comment.strip(), outstanding)
     store.set_status(run_id, "DECISION_RECORDED")
     store.audit(

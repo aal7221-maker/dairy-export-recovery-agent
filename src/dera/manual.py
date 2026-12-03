@@ -83,8 +83,11 @@ EDITABLE: dict[str, tuple[FieldSpec, ...]] = {
 GRANTING_VALUES = {
     "label_artwork": {"qa_status": "approved", "legal_status": "approved"},
     "lab_release": {"coa_status": "released"},
+    "certificate_request": {"status": "issued"},  # issuance is an agency action
 }
 GRANTING_LISTS = {"label_artwork": "approved_markets", "export_list": "establishments"}
+# Any manual change to these means approved artwork was altered and needs re-approval.
+ARTWORK_FIELDS = {"label_artwork": ("establishment_number",)}
 
 
 def editable_fields(record_type: str) -> tuple[FieldSpec, ...]:
@@ -157,6 +160,9 @@ def _unverified_after_edit(record_type: str, base: Record, new_data: dict[str, A
         newly_granted = base.data.get(field) != granting
         if new_data.get(field) == granting and (newly_granted or field in previous):
             result[field] = granting
+    for field in ARTWORK_FIELDS.get(record_type, ()):
+        if new_data.get(field) != base.data.get(field) or field in previous:
+            result[field] = new_data.get(field)
     list_field = GRANTING_LISTS.get(record_type)
     if list_field:
         verified = set(base.data.get(list_field) or []) - set(previous.get(list_field, []))

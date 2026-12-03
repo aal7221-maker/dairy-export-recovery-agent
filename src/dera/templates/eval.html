@@ -2,7 +2,8 @@
 {% block title %}Evaluation{% endblock %}
 {% block content %}
 <div class="banner">Evaluation on a small, hand-labelled set of synthetic scenarios (fresh in-memory database each time). It shows the agent
-behaves as specified on these cases; it is not evidence of real-world accuracy or business value.</div>
+behaves as specified on these cases; it is not evidence of real-world accuracy or business value. This page always uses the
+free deterministic demo provider; run <code>uv run dera eval</code> to evaluate a configured LLM provider.</div>
 <div class="card">
   <h1>Evaluation</h1>
   {% set t = report.totals %}

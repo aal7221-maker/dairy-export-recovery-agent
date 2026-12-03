@@ -104,6 +104,12 @@ uv run pytest
 uv run ruff check .; uv run ruff format --check .
 ```
 
+Coverage (currently 93%):
+
+```powershell
+uv run pytest --cov=dera --cov-report=term-missing
+```
+
 ## Layout
 
 | Path | Responsibility |
