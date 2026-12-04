@@ -57,12 +57,14 @@ This writes [reports/eval_report.md](reports/eval_report.md) and `reports/eval_r
 | B | Certificate submission re-planned from Dec 4 to Dec 9 for a Dec 15 departure | `RECOVERABLE` (submit by Dec 7, start by Dec 4; "ask USDA to expedite" marked unsupported) | Submitted Dec 4 → `RESOLVED` |
 | C | Spanish artwork proofs slip; Legal not yet approved; old v4 film ($4,620) in stock; GTIN impact unknown | `HUMAN_DECISION_REQUIRED` (all options conditional or blocked) | Legal approves → `RECOVERABLE` via rush print |
 
-Walkthrough with screenshots: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Two videos:
+**▶ Watch the videos in your browser:** https://aal7221-maker.github.io/dairy-export-recovery-agent/
 
-- [docs/demo/explainer.mp4](docs/demo/explainer.mp4): about 2 minutes, narrated and plain-language, for a
-  non-technical viewer.
-- [docs/demo/demo_walkthrough.mp4](docs/demo/demo_walkthrough.mp4): 51 seconds, captions only, a fast tour of
-  the screens.
+[![Explainer preview: click to watch the narrated video](docs/demo/explainer_preview.gif)](https://aal7221-maker.github.io/dairy-export-recovery-agent/)
+
+- Narrated explainer, about 2 minutes, plain language, for a non-technical viewer. File:
+  [docs/demo/explainer.mp4](docs/demo/explainer.mp4)
+- Screen tour, 51 seconds, captions only. File: [docs/demo/demo_walkthrough.mp4](docs/demo/demo_walkthrough.mp4)
+- Walkthrough with screenshots: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)
 
 ## Entering your own data (what-if input)
 

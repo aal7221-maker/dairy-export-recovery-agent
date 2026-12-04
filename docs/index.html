@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dairy Export Recovery Agent · video walkthrough</title>
+<meta name="description" content="Portfolio prototype: a read-only AI assistant that helps an export team recover an at-risk first dairy shipment. Synthetic data; not a Lactalis system.">
+<style>
+  :root { --ink:#0d1726; --muted:#5f6b7d; --line:#e6e9ef; --accent:#0b7285; --bg:#f4f6f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
+  header { background:#0b1b2b; color:#fff; padding:40px 20px 34px; text-align:center; border-top:6px solid #22d3ee; }
+  header h1 { margin:0 0 8px; font-size:clamp(24px, 4vw, 34px); letter-spacing:-.02em; text-wrap:balance; }
+  header p { margin:0; color:#9fb3c8; }
+  main { max-width:960px; margin:0 auto; padding:28px 20px 60px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px; margin-bottom:22px; box-shadow:0 8px 24px -12px rgba(16,24,40,.15); }
+  h2 { margin:0 0 6px; font-size:20px; }
+  .sub { color:var(--muted); margin:0 0 14px; }
+  video { width:100%; border-radius:12px; background:#000; display:block; }
+  .links { display:flex; flex-wrap:wrap; gap:10px; }
+  .links a { display:inline-block; padding:10px 16px; border-radius:10px; border:1px solid var(--line); color:var(--accent); text-decoration:none; font-weight:600; }
+  .links a.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .note { font-size:14px; color:var(--muted); }
+  ul { margin:6px 0 0; padding-left:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>When a first export shipment is at risk</h1>
+  <p>A portfolio prototype of an AI recovery assistant · synthetic data · not a Lactalis system</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Narrated explainer (about 2 minutes)</h2>
+    <p class="sub">The problem, how the assistant helps in four steps, and the key screens. No technical background needed.</p>
+    <video controls preload="metadata" poster="demo/explainer_poster.jpg">
+      <source src="demo/explainer.mp4" type="video/mp4">
+      Your browser cannot play this video. <a href="demo/explainer.mp4">Download it instead.</a>
+    </video>
+  </section>
+
+  <section class="card">
+    <h2>What it does</h2>
+    <ul>
+      <li>Notices a change, such as a plant switch, a certificate planned too late, or delayed packaging artwork.</li>
+      <li>Checks the related records with exact, rule-based calculations.</li>
+      <li>Lists ways to recover, each with an owner, a deadline, and the expected delay or cost.</li>
+      <li>Stops for a person to decide. It never approves, files, books or contacts anyone.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Screen tour (51 seconds, captions only)</h2>
+    <p class="sub">A faster tour of the screens for viewers who want more detail.</p>
+    <video controls preload="metadata" poster="demo/demo_poster.png">
+      <source src="demo/demo_walkthrough.mp4" type="video/mp4">
+      Your browser cannot play this video. <a href="demo/demo_walkthrough.mp4">Download it instead.</a>
+    </video>
+  </section>
+
+  <section class="card">
+    <h2>More</h2>
+    <div class="links">
+      <a class="primary" href="https://github.com/aal7221-maker/dairy-export-recovery-agent">Project on GitHub</a>
+      <a href="https://github.com/aal7221-maker/dairy-export-recovery-agent/blob/main/docs/WALKTHROUGH.md">Walkthrough with screenshots</a>
+      <a href="https://github.com/aal7221-maker/dairy-export-recovery-agent/blob/main/docs/BUSINESS_CASE_AND_LIMITS.md">Business case and limits</a>
+    </div>
+    <p class="note">Independent portfolio project. All data is made up; it does not use Lactalis information or suggest that
+      Lactalis has these problems. Rules are grounded in public FDA, USDA and GS1 guidance.</p>
+  </section>
+</main>
+</body>
+</html>
