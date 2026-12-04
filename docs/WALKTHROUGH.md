@@ -1,6 +1,9 @@
 # Demo walkthrough
 
-**Video (51 s, 1280×720):** [demo/demo_walkthrough.mp4](demo/demo_walkthrough.mp4). It opens on the key elements
+**Narrated explainer (about 2 min, plain language):** [demo/explainer.mp4](demo/explainer.mp4). It covers the
+problem, how the assistant helps in four steps, and the key screens, with no technical background needed.
+
+**Screen tour (51 s, 1280×720):** [demo/demo_walkthrough.mp4](demo/demo_walkthrough.mp4). It opens on the key elements
 (plain-language status, departure countdown, act-by date, order facts), then shows route health, the suggested
 path, findings, options, the dashboard, what-if input and re-check.
 
