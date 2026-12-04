@@ -1,0 +1,5 @@
+{# Shared UI macros. Import with: {% import "_ui.html" as ui %} #}
+{% macro icon(name, cls="") -%}<svg class="ic {{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"/></svg>{%- endmacro %}
+{% macro tone_icon(tone) -%}{{ icon({"crit": "stop", "warn": "alert", "info": "half", "ok": "check", "muted": "dot"}.get(tone, "dot")) }}{%- endmacro %}
+{% macro pill(tone, label, size="") -%}<span class="pill {{ size }} tone-{{ tone }}">{{ tone_icon(tone) }}<span>{{ label }}</span></span>{%- endmacro %}
+{% macro days(n) -%}{% if n is none %}–{% elif n < 0 %}{{ -n }} d ago{% elif n == 0 %}today{% else %}in {{ n }} d{% endif %}{%- endmacro %}

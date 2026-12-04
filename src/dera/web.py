@@ -21,9 +21,15 @@ from .manual import EDITABLE, ManualInputError, add_manual_message, create_manua
 from .review import DECISIONS, ROLES, ReviewError, record_decision
 from .scenarios import next_update
 from .store import Store
-from .views import dashboard, run_view
+from .views import NOTICES, dashboard, run_view
 
-TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+
+def _notice(request: Request) -> dict[str, str | None]:
+    """Expose a short confirmation toast to every page, keyed by ?notice=<code>."""
+    return {"notice": NOTICES.get(request.query_params.get("notice", ""))}
+
+
+TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"), context_processors=[_notice])
 
 
 def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -> FastAPI:
@@ -70,13 +76,13 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
     def run_scenario(sid: str):
         """Run the agent on the scenario's current data (including any what-if edits)."""
         _scenario_or_404(sid)
-        return RedirectResponse(f"/runs/{agent.run(sid)}", status_code=303)
+        return RedirectResponse(f"/runs/{agent.run(sid)}?notice=ran", status_code=303)
 
     @app.post("/scenarios/{sid}/reset")
     def reset_scenario(sid: str):
         """Discard manual edits, simulated updates and runs for this scenario."""
         store.load_scenario(_scenario_or_404(sid))
-        return RedirectResponse("/", status_code=303)
+        return RedirectResponse("/?notice=reset", status_code=303)
 
     @app.post("/scenarios/{sid}/messages", response_class=HTMLResponse)
     def paste_message(
@@ -107,7 +113,7 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
         new_id = agent.run_after_manual_input(
             sid, record, f"email pasted ({record.record_id}: {record.data['subject']})"
         )
-        return RedirectResponse(f"/runs/{new_id}", status_code=303)
+        return RedirectResponse(f"/runs/{new_id}?notice=emailed", status_code=303)
 
     @app.get("/runs/{run_id}", response_class=HTMLResponse)
     def show_run(request: Request, run_id: str):
@@ -135,7 +141,7 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
             )
         except ReviewError as exc:
             return _render_run(request, run_id, str(exc), status_code=400)
-        return RedirectResponse(f"/runs/{run_id}", status_code=303)
+        return RedirectResponse(f"/runs/{run_id}?notice=decided#decision", status_code=303)
 
     @app.post("/runs/{run_id}/recheck")
     def recheck(request: Request, run_id: str):
@@ -143,7 +149,7 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
             new_id = agent.recheck(run_id)
         except ValueError as exc:
             return _render_run(request, run_id, str(exc), status_code=400)
-        return RedirectResponse(f"/runs/{new_id}", status_code=303)
+        return RedirectResponse(f"/runs/{new_id}?notice=rechecked", status_code=303)
 
     @app.get("/records/{sid}/{record_id}/{version}", response_class=HTMLResponse)
     def show_record(request: Request, sid: str, record_id: str, version: int):
@@ -168,7 +174,7 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
             return _render_record(request, sid, record_id, version, str(exc), form=form, status_code=400)
         changed = ", ".join(record.data["_manual"]["changed_fields"])
         new_id = agent.run_after_manual_input(sid, record, f"{record_id} v{record.version} ({changed})")
-        return RedirectResponse(f"/runs/{new_id}", status_code=303)
+        return RedirectResponse(f"/runs/{new_id}?notice=edited", status_code=303)
 
     @app.get("/eval", response_class=HTMLResponse)
     def show_eval(request: Request):
@@ -207,7 +213,7 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
                 "fields": fields,
                 "form": form or {},
                 "error": error,
-                "notice": scenarios[sid]["synthetic_notice"],
+                "synthetic_notice": scenarios[sid]["synthetic_notice"],
             },
             status_code=status_code,
         )

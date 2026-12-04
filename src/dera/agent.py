@@ -398,9 +398,11 @@ def _missing_evidence_findings(missing: list[str]) -> list[Finding]:
 
 def _shipment_summary(ctx: Ctx) -> dict[str, Any]:
     """Key facts for the page header (empty values when the records are missing)."""
-    order, ship = ctx.one("order"), ctx.one("shipment_plan")
+    order, ship, prod = ctx.one("order"), ctx.one("shipment_plan"), ctx.one("production_plan")
     data = order.data if order else {}
     return {
+        "plant_id": prod.data.get("plant_id") if prod else None,
+        "port": ship.data.get("port") if ship else None,
         "order_id": order.keys.get("order_id") if order else None,
         "sku": data.get("sku"),
         "description": data.get("description"),

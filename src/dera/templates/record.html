@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}{{ record.record_id }} v{{ record.version }}{% endblock %}
 {% block styles %}
   .crumbs { font-size:12.5px; color:var(--muted); margin-bottom:10px; } .crumbs a { color:var(--muted); }
@@ -6,17 +7,18 @@
   .versions a { font-family:var(--mono); font-size:12px; padding:3px 9px; border-radius:999px; border:1px solid var(--line-2); color:var(--ink-2); }
   .versions a.current { background:var(--ink); color:#fff; border-color:var(--ink); }
   .versions a.manual-v { border-color:var(--manual-line); color:var(--manual); background:var(--manual-bg); }
-  .kv { display:grid; grid-template-columns:220px 1fr; gap:0; border:1px solid var(--line); border-radius:var(--radius-sm); overflow:hidden; }
-  .kv div { padding:7px 10px; border-bottom:1px solid var(--line); }
+  .kv { display:grid; grid-template-columns:minmax(140px, 220px) minmax(0, 1fr); gap:0; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; }
+  .kv div { padding:9px 12px; border-bottom:1px solid var(--line); }
+  .kv div:nth-last-child(-n+2) { border-bottom:0; }
   .kv .k { background:var(--surface-2); color:var(--muted); font-family:var(--mono); font-size:12px; }
   .kv .val { font-family:var(--mono); font-size:12.5px; word-break:break-word; }
   .kv .changed { background:var(--manual-bg); }
   .form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:4px 16px; }
 {% endblock %}
 {% block content %}
-<div class="crumbs"><a href="/">Exceptions</a> / Shipment {{ sid }} / Records / <span class="mono">{{ record.record_id }}</span></div>
-{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
-<div class="notice">{{ notice }}</div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Exceptions</a>{{ ui.icon("chev") }}<span>Shipment {{ sid }}</span>{{ ui.icon("chev") }}<span>Records</span>{{ ui.icon("chev") }}<span class="mono">{{ record.record_id }}</span></nav>
+{% if error %}<div class="error" role="alert">{{ ui.icon("alert") }}<div>{{ error }}</div></div>{% endif %}
+<div class="notice">{{ ui.icon("info") }}<div>{{ synthetic_notice }}</div></div>
 
 <section class="card">
   <div class="eyebrow">{{ record.type.replace('_', ' ') }} · source: {{ record.source_system }} · effective {{ record.effective_at }}</div>
@@ -33,7 +35,7 @@
 </section>
 
 <section class="card">
-  <h2>Data</h2>
+  <h2 style="margin-bottom:12px">{{ ui.icon("file", "ic-lg") }} Data</h2>
   <div class="kv">
     {% set changed = record.data._manual.changed_fields if record.is_manual else [] %}
     {% for k, val in record.data.items() if k != "_manual" %}
@@ -46,7 +48,7 @@
 
 {% if fields %}
 <section class="card" id="edit">
-  <h2>What-if: edit this record</h2>
+  <h2 style="margin-bottom:10px">{{ ui.icon("edit", "ic-lg") }} What-if: edit this record</h2>
   {% if record.version != latest.version %}
     <p class="muted">This is an older version. <a href="/records/{{ sid }}/{{ latest.record_id }}/{{ latest.version }}#edit">Edit the latest version (v{{ latest.version }}) →</a></p>
   {% else %}
@@ -76,10 +78,10 @@
       <label>Your name <span class="hint">Recorded in the audit trail.</span><input name="entered_by" required value="{{ form.entered_by or '' }}" autocomplete="name"></label>
       <label>Why / source of this information<input name="note" value="{{ form.note or '' }}" placeholder="e.g. call with the plant scheduler"></label>
     </div>
-    <button>Save as v{{ record.version + 1 }} and re-run agent</button>
+    <button>{{ ui.icon("refresh") }} Save as v{{ record.version + 1 }} and re-run agent</button>
   </form>
   {% endif %}
 </section>
 {% endif %}
-<p><a href="javascript:history.back()">← Back</a></p>
+<p><a class="btn btn-ghost" href="javascript:history.back()">← Back</a></p>
 {% endblock %}

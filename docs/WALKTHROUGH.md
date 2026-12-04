@@ -1,5 +1,11 @@
 # Demo walkthrough
 
+**Video (51 s, 1280×720):** [demo/demo_walkthrough.mp4](demo/demo_walkthrough.mp4). It opens on the key elements
+(plain-language status, departure countdown, act-by date, order facts), then shows route health, the suggested
+path, findings, options, the dashboard, what-if input and re-check.
+
+[![Video poster](demo/demo_poster.png)](demo/demo_walkthrough.mp4)
+
 All screens use synthetic data. Screenshots were captured from `uv run dera serve` in demo mode. The layout
 follows the patterns described in [UI design notes](UI_DESIGN_NOTES.md): an exceptions-first dashboard, a
 plain-language status with a departure countdown, a suggested-path timeline, option cards built for

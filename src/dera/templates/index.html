@@ -1,98 +1,173 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Exceptions{% endblock %}
 {% block styles %}
-  .page-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:18px; }
-  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:22px; }
-  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow); }
-  .tile .k { color:var(--muted); font-size:12.5px; } .tile .v { font-size:26px; font-weight:700; line-height:1.2; margin-top:4px; }
-  .tile .s { font-size:12.5px; color:var(--muted); }
-  .ship { display:grid; grid-template-columns:6px 1fr auto; gap:0 16px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:12px; overflow:hidden; }
-  .ship .stripe { background:var(--line-2); } .ship .stripe.crit { background:var(--crit); } .ship .stripe.warn { background:var(--warn); }
-  .ship .stripe.info { background:var(--info); } .ship .stripe.ok { background:var(--ok); }
-  .ship .body { padding:14px 0; min-width:0; }
-  .ship h3 { font-size:15px; margin:6px 0 2px; }
-  .facts { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:8px; font-size:12.5px; color:var(--ink-2); }
-  .facts b { color:var(--ink); }
-  .ship .actions { padding:14px 16px 14px 0; display:flex; flex-direction:column; gap:8px; align-items:stretch; justify-content:center; min-width:170px; }
-  .sid { font-family:var(--mono); font-size:11.5px; background:var(--muted-bg); border:1px solid var(--muted-line); border-radius:6px; padding:1px 6px; color:var(--ink-2); }
-  .soon { color:var(--crit); font-weight:600; }
-  @media (max-width: 700px) {
-    .page-head { flex-wrap:wrap; align-items:flex-start; }
-    .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-    .tile .v { font-size:20px; }
-    .ship { grid-template-columns:6px minmax(0, 1fr); }
-    .ship .actions { grid-column:2; flex-direction:row; flex-wrap:wrap; min-width:0; padding:0 14px 14px 0; }
-    .ship .actions form { flex:1 1 140px; } .ship .actions a.btn { flex:1 1 140px; }
+  .desk { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
+  .desk .lead { font-size:15px; color:var(--ink-2); max-width:720px; }
+  .desk .lead b { color:var(--ink); }
+  .tiles { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; margin-bottom:26px; }
+  .tile { position:relative; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px; box-shadow:var(--shadow); overflow:hidden; }
+  .tile .icon-chip { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; margin-bottom:12px; }
+  .tile .k { color:var(--muted); font-size:12.5px; font-weight:500; }
+  .tile .v { font-size:28px; font-weight:700; line-height:1.15; letter-spacing:-.02em; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .tile .s { font-size:12.5px; color:var(--muted); margin-top:2px; }
+  .chip-crit { background:var(--crit-bg); color:var(--crit); } .chip-warn { background:var(--warn-bg); color:var(--warn); }
+  .chip-info { background:var(--info-bg); color:var(--info); } .chip-muted { background:var(--muted-bg); color:var(--ink-2); }
+  .toolbar { display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+  .search { position:relative; flex:1 1 260px; max-width:380px; }
+  .search .ic { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); }
+  .search input { margin:0; padding-left:36px; }
+  .seg { display:inline-flex; background:var(--surface-3); border:1px solid var(--line); border-radius:11px; padding:3px; gap:2px; }
+  .seg button { min-height:32px; padding:4px 12px; background:transparent; color:var(--ink-2); box-shadow:none; border-radius:8px; font-weight:600; font-size:12.5px; }
+  .seg button[aria-pressed="true"] { background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
+  .ship { display:grid; grid-template-columns:minmax(0, 1fr) 240px; gap:18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow); padding:18px 20px 18px 22px; margin-bottom:14px; position:relative; overflow:hidden;
+    transition-property:box-shadow, border-color, transform; transition-duration:180ms; transition-timing-function:var(--ease); }
+  .ship:hover { box-shadow:var(--shadow-lg); border-color:var(--line-2); }
+  .ship::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--line-2); }
+  .ship.t-crit::before { background:var(--crit); } .ship.t-warn::before { background:var(--warn); } .ship.t-info::before { background:var(--info); } .ship.t-ok::before { background:var(--ok); }
+  .ship h3 { font-size:16px; margin:8px 0 2px; letter-spacing:-.01em; }
+  .ship h3 a { color:var(--ink); } .ship h3 a:hover { color:var(--accent); text-decoration:none; }
+  .sid { font-family:var(--mono); font-size:11.5px; font-weight:600; background:var(--surface-3); border:1px solid var(--line); border-radius:6px; padding:1px 7px; color:var(--ink-2); }
+  .route { display:flex; align-items:center; gap:8px; color:var(--ink-2); font-size:12.5px; margin-top:10px; flex-wrap:wrap; }
+  .route .leg { display:inline-flex; align-items:center; gap:6px; } .route .sep { color:var(--line-2); }
+  .stages { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; margin-top:12px; }
+  .stage { height:6px; border-radius:999px; background:var(--ok); opacity:.85; }
+  .stage.warn { background:var(--warn); } .stage.crit { background:var(--crit); }
+  .stage-labels { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; margin-top:5px; font-size:11px; color:var(--muted); }
+  .side { display:flex; flex-direction:column; gap:10px; justify-content:space-between; }
+  .kv-mini { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:12.5px; }
+  .kv-mini dt { color:var(--muted); } .kv-mini dd { margin:0; text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  .meter { position:relative; height:8px; border-radius:999px; background:linear-gradient(90deg, var(--crit-bg), var(--surface-3)); border:1px solid var(--line); margin-top:4px; }
+  .meter .mark { position:absolute; top:50%; width:12px; height:12px; border-radius:50%; background:var(--accent); border:2px solid var(--surface); transform:translate(-50%, -50%); box-shadow:var(--shadow-sm); }
+  .meter-labels { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:4px; }
+  .actions { display:flex; gap:8px; }
+  .actions .btn, .actions form, .actions button { flex:1; }
+  .empty { text-align:center; padding:40px 20px; color:var(--muted); }
+  @media (max-width: 1100px) { .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    .ship { grid-template-columns:minmax(0, 1fr); } .stage-labels { display:none; }
+    .tile .v { font-size:22px; }
   }
 {% endblock %}
 {% block content %}
-<div class="notice">All shipments here are <b>synthetic</b> and describe a fictional company; they are not events at Lactalis or anywhere
-else. The agent is read-only: it never declares compliance, approves labels, submits filings, books freight or contacts anyone.</div>
+<div class="notice rise">{{ ui.icon("info") }}<div>All shipments here are <b>synthetic</b> and describe a fictional company; they are not events at Lactalis or anywhere else.
+The agent is read-only: it never declares compliance, approves labels, submits filings, books freight or contacts anyone.</div></div>
 
-<div class="page-head">
+<div class="desk rise rise-2">
   <div>
-    <div class="eyebrow">First export shipments</div>
+    <div class="eyebrow">{{ ui.icon("ship") }} First export shipments · LLM <span class="mono">{{ llm }}</span>{% if llm == "demo" %} (deterministic, no API key){% endif %}</div>
     <h1>Exceptions</h1>
-    <div class="muted">Shipments that need attention come first. Open one to see the evidence, the suggested path and the options.</div>
+    <div class="lead">
+      {% if dash.awaiting_decision %}<b>{{ dash.awaiting_decision }} shipment{{ '' if dash.awaiting_decision == 1 else 's' }}</b> waiting for a decision{% else %}No decisions waiting{% endif %}{% if dash.nearest_deadline %}, nearest action due <b>{{ dash.nearest_deadline.date }}</b> on shipment {{ dash.nearest_deadline.sid }}{% endif %}.
+      Most urgent first.
+    </div>
   </div>
-  <span class="pill tone-muted" title="LLM provider">LLM: {{ llm }}{% if llm == "demo" %} (deterministic, no API key){% endif %}</span>
 </div>
 
 <div class="tiles">
-  <div class="tile"><div class="k">Open exceptions</div><div class="v">{{ dash.open_exceptions }}</div><div class="s">findings on latest runs</div></div>
-  <div class="tile"><div class="k">Waiting for a decision</div><div class="v">{{ dash.awaiting_decision }}</div><div class="s">runs stopped for human review</div></div>
-  <div class="tile"><div class="k">Nearest deadline</div>
+  <div class="tile rise rise-2"><div class="icon-chip chip-crit">{{ ui.icon("alert", "ic-lg") }}</div><div class="k">Open exceptions</div><div class="v">{{ dash.open_exceptions }}</div><div class="s">findings on latest runs</div></div>
+  <div class="tile rise rise-3"><div class="icon-chip chip-warn">{{ ui.icon("user", "ic-lg") }}</div><div class="k">Waiting for a decision</div><div class="v">{{ dash.awaiting_decision }}</div><div class="s">runs stopped for human review</div></div>
+  <div class="tile rise rise-4"><div class="icon-chip chip-info">{{ ui.icon("clock", "ic-lg") }}</div><div class="k">Nearest deadline</div>
     {% if dash.nearest_deadline %}<div class="v">{{ dash.nearest_deadline.date }}</div><div class="s">act by · shipment {{ dash.nearest_deadline.sid }}</div>
     {% else %}<div class="v">–</div><div class="s">no open deadlines</div>{% endif %}</div>
-  <div class="tile"><div class="k">Not checked yet</div><div class="v">{{ dash.not_run }}</div><div class="s">shipments without a run</div></div>
+  <div class="tile rise rise-5"><div class="icon-chip chip-muted">{{ ui.icon("play", "ic-lg") }}</div><div class="k">Not checked yet</div><div class="v">{{ dash.not_run }}</div><div class="s">shipments without a run</div></div>
 </div>
 
-<div class="card-head"><h2 class="section-title">Shipments <span class="count">{{ dash.cards | length }}</span></h2></div>
+<div class="toolbar">
+  <h2>Shipments <span class="count">{{ dash.cards | length }}</span></h2>
+  <div class="search" style="margin-left:auto">{{ ui.icon("search") }}<input type="search" id="ship-search" placeholder="Search order, product, destination…" aria-label="Search shipments"></div>
+  <div class="seg" role="group" aria-label="Filter shipments">
+    <button type="button" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-filter="open" aria-pressed="false">Needs action</button>
+    <button type="button" data-filter="ok" aria-pressed="false">On track</button>
+  </div>
+</div>
+
+<div id="ship-list">
 {% for c in dash.cards %}{% set v = c.view %}
-<article class="ship">
-  <div class="stripe {{ v.status.tone if v else '' }}"></div>
-  <div class="body">
-    <div><span class="sid">{{ c.sid }}</span>
-      {% if v %}<span class="pill tone-{{ v.status.tone }}"><span aria-hidden="true">{{ v.status.icon }}</span> {{ v.status.label }}</span>
-      {% else %}<span class="pill tone-muted">Not checked yet</span>{% endif %}
-      {% if c.run and c.run.result.manual_refs %}<span class="pill tone-manual">✎ what-if data</span>{% endif %}</div>
-    <h3>{{ c.scenario.title }}</h3>
-    <div class="small muted">{% if v %}{{ v.status.sentence }}{% else %}Trigger: {{ c.scenario.event.summary }}{% endif %}</div>
-    {% if v %}
-    <div class="facts">
-      <span>Order <b>{{ v.shipment.order_id }}</b></span>
-      <span>{{ v.shipment.description }} → <b>{{ v.shipment.destination }}</b></span>
-      <span>Departs <b>{{ v.shipment.etd }}</b>{% if v.days_to_etd is not none %} (in {{ v.days_to_etd }} d){% endif %}</span>
-      {% if v.suggested %}<span>Act by <b class="{{ 'soon' if v.act_by_in_days is not none and v.act_by_in_days <= 5 else '' }}">{{ v.suggested.latest_action_date }}</b>{% if v.act_by_in_days is not none %} (in {{ v.act_by_in_days }} d){% endif %}</span>{% endif %}
-      <span>{{ v.critical }} critical · {{ v.warnings }} warning{{ '' if v.warnings == 1 else 's' }}</span>
+<article class="ship rise t-{{ v.status.tone if v else 'none' }}" data-state="{{ 'ok' if v and v.status.code == 'RESOLVED' else 'open' }}" data-text="{{ (c.sid ~ ' ' ~ c.scenario.title ~ ' ' ~ (v.shipment.order_id if v else '') ~ ' ' ~ (v.shipment.description if v else '') ~ ' ' ~ (v.shipment.destination if v else '')) | lower }}">
+  <div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <span class="sid">{{ c.sid }}</span>
+      {% if v %}{{ ui.pill(v.status.tone, v.status.label) }}{% else %}{{ ui.pill("muted", "Not checked yet") }}{% endif %}
+      {% if c.run and c.run.result.manual_refs %}<span class="pill tone-manual">{{ ui.icon("edit") }}<span>what-if data</span></span>{% endif %}
     </div>
+    <h3>{% if c.run %}<a href="/runs/{{ c.run.run_id }}">{{ c.scenario.title }}</a>{% else %}{{ c.scenario.title }}{% endif %}</h3>
+    <div class="small muted pretty">{% if v %}{{ v.status.sentence }}{% else %}Trigger: {{ c.scenario.event.summary }}{% endif %}</div>
+    {% if v %}
+    <div class="route">
+      <span class="leg">{{ ui.icon("factory") }} {{ v.shipment.plant_id or "plant ?" }}</span><span class="sep">{{ ui.icon("arrow") }}</span>
+      <span class="leg">{{ ui.icon("anchor") }} {{ (v.shipment.port or "port ?").split(" (")[0] }}</span><span class="sep">{{ ui.icon("arrow") }}</span>
+      <span class="leg">{{ ui.icon("flag") }} <b>{{ v.shipment.destination }}</b></span>
+      <span class="muted">· {{ v.shipment.description }} · order <b>{{ v.shipment.order_id }}</b></span>
+    </div>
+    <div class="stages" aria-label="Route health">{% for s in v.stages %}<span class="stage {{ s.tone }}" title="{{ s.label }}: {{ s.note }}"></span>{% endfor %}</div>
+    <div class="stage-labels">{% for s in v.stages %}<span>{{ s.label }}</span>{% endfor %}</div>
     {% endif %}
   </div>
-  <div class="actions">
-    {% if c.run %}<a class="btn" href="/runs/{{ c.run.run_id }}">Open latest run</a>{% endif %}
-    <form method="post" action="/scenarios/{{ c.sid }}/run"><button class="btn-block {{ 'btn-secondary' if c.run else '' }}">{{ 'Run agent again' if c.run else 'Run agent' }}</button></form>
+  <div class="side">
+    {% if v %}
+    <dl class="kv-mini">
+      <dt>Departs</dt><dd>{{ v.shipment.etd }}</dd>
+      <dt>Act by</dt><dd>{{ v.suggested.latest_action_date if v.suggested else "–" }}</dd>
+      <dt>Findings</dt><dd>{{ v.critical }} critical · {{ v.warnings }} warn</dd>
+    </dl>
+    {% if v.meter is not none %}
+    <div><div class="meter" title="Act-by date between today and departure"><span class="mark" style="left:{{ v.meter }}%"></span></div>
+      <div class="meter-labels"><span>today</span><span>act {{ ui.days(v.act_by_in_days) }}</span><span>departs {{ ui.days(v.days_to_etd) }}</span></div></div>
+    {% endif %}
+    {% endif %}
+    <div class="actions">
+      {% if c.run %}<a class="btn" href="/runs/{{ c.run.run_id }}">Open {{ ui.icon("arrow") }}</a>{% endif %}
+      <form method="post" action="/scenarios/{{ c.sid }}/run"><button class="btn-block {{ 'btn-secondary' if c.run else '' }}" title="{{ 'Run agent again on current data' if c.run else 'Run agent' }}">{{ ui.icon("refresh" if c.run else "play") }} {{ 'Re-run' if c.run else 'Run agent' }}</button></form>
+    </div>
     <form method="post" action="/scenarios/{{ c.sid }}/reset" onsubmit="return confirm('Discard what-if edits, simulated updates and runs for shipment {{ c.sid }}?')">
       <button class="btn-ghost btn-sm btn-block" title="Restore the original synthetic data">Reset data</button></form>
   </div>
 </article>
 {% endfor %}
+<div class="card empty" id="ship-empty" hidden>{{ ui.icon("search", "ic-xl") }}<div style="margin-top:8px">No shipments match.</div></div>
+</div>
 
 <p class="small muted"><b>Run agent</b> uses the shipment's current data, including simulated updates and your what-if edits. <b>Reset data</b>
 restores the original synthetic data. To enter your own data, open a run and use the <b>What-if input</b> panel.</p>
 
 <div class="card">
-  <details><summary>All runs <span class="count">{{ runs | length }}</span></summary>
+  <details><summary>{{ ui.icon("chev", "chev") }}{{ ui.icon("history") }} All runs <span class="count">{{ runs | length }}</span></summary>
   {% if runs %}
-  <table style="margin-top:10px">
-    <tr><th>Run</th><th>Shipment</th><th>Simulated date</th><th>Outcome</th><th>Status</th><th>Follows</th></tr>
-    {% for run in runs %}
-    <tr>
-      <td><a class="mono" href="/runs/{{ run.run_id }}">{{ run.run_id }}</a></td><td>{{ run.scenario_id }}</td><td>{{ run.sim_now }}</td>
-      <td>{{ run.outcome or "" }}</td><td>{{ run.status }}</td><td class="mono">{{ run.parent_run_id or "" }}</td>
-    </tr>
-    {% endfor %}
-  </table>
+  <div class="table-wrap" style="margin-top:12px"><table>
+    <thead><tr><th>Run</th><th>Shipment</th><th>Simulated date</th><th>Outcome</th><th>Status</th><th>Follows</th></tr></thead>
+    <tbody>{% for run in runs %}
+    <tr><td><a class="mono" href="/runs/{{ run.run_id }}">{{ run.run_id }}</a></td><td>{{ run.scenario_id }}</td><td>{{ run.sim_now }}</td>
+      <td>{{ run.outcome or "" }}</td><td class="small">{{ run.status | lower | replace('_', ' ') }}</td><td class="mono">{{ run.parent_run_id or "" }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
   {% else %}<p class="muted">No runs yet.</p>{% endif %}
   </details>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const cards = [...document.querySelectorAll("#ship-list .ship")];
+    const search = document.getElementById("ship-search");
+    const buttons = [...document.querySelectorAll(".seg button")];
+    let mode = "all";
+    function apply() {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      cards.forEach((c) => {
+        const ok = (!q || c.dataset.text.includes(q)) && (mode === "all" || c.dataset.state === mode);
+        c.hidden = !ok; shown += ok ? 1 : 0;
+      });
+      document.getElementById("ship-empty").hidden = shown > 0;
+    }
+    search.addEventListener("input", apply);
+    buttons.forEach((b) => b.addEventListener("click", () => {
+      mode = b.dataset.filter;
+      buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      apply();
+    }));
+  })();
+</script>
 {% endblock %}

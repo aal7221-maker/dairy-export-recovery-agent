@@ -1,186 +1,264 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% macro evlinks(refs) -%}
   {% for e in refs %}{% set is_manual = (e.record_id ~ " v" ~ e.version) in (r.manual_refs or []) %}<a class="ev{% if is_manual %} manual-ev{% endif %}" {% if is_manual %}title="manual entry (what-if)"{% else %}title="{{ e.record_type }}"{% endif %} href="/records/{{ run.scenario_id }}/{{ e.record_id }}/{{ e.version }}">{{ e.record_id }} v{{ e.version }}{% if is_manual %} ✎{% endif %}{% if e.field %} · {{ e.field }}{% endif %}</a>{% endfor %}
 {%- endmacro %}
 {% macro money(x) -%}{% if x is none %}–{% else %}${{ "{:,.0f}".format(x) }}{% endif %}{%- endmacro %}
 {% block title %}{{ v.status.label }} · {{ run.run_id }}{% endblock %}
 {% block nav_extra %}
-  <div class="nav-label" style="margin-top:14px">On this page</div>
-  {% if v.timeline %}<a class="page-link" href="#path">Suggested path</a>{% endif %}
-  <a class="page-link" href="#findings">Findings</a>
-  {% if r.options %}<a class="page-link" href="#options">Options</a>{% endif %}
-  <a class="page-link" href="#decision">Decision</a>
-  <a class="page-link" href="#whatif">What-if input</a>
-  <a class="page-link" href="#history">How the agent got here</a>
+  <div class="nav-label" style="margin-top:16px">On this page</div>
+  <a class="page-link" href="#route">{{ ui.icon("route") }} Route health</a>
+  {% if v.timeline %}<a class="page-link" href="#path">{{ ui.icon("calendar") }} Suggested path</a>{% endif %}
+  <a class="page-link" href="#findings">{{ ui.icon("alert") }} Findings</a>
+  {% if r.options %}<a class="page-link" href="#options">{{ ui.icon("layers") }} Options</a>{% endif %}
+  <a class="page-link" href="#decision">{{ ui.icon("user") }} Decision</a>
+  <a class="page-link" href="#whatif">{{ ui.icon("edit") }} What-if input</a>
+  <a class="page-link" href="#history">{{ ui.icon("history") }} How the agent got here</a>
 {% endblock %}
 {% block styles %}
-  .crumbs { font-size:12.5px; color:var(--muted); margin-bottom:10px; } .crumbs a { color:var(--muted); }
-  .hero { display:grid; grid-template-columns:1fr auto; gap:18px; align-items:start; }
-  .countdown { text-align:right; min-width:150px; }
-  .countdown .n { font-size:34px; font-weight:750; line-height:1; } .countdown .l { color:var(--muted); font-size:12.5px; }
-  .facts { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px 18px; margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
-  .fact .k { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; } .fact .v { font-weight:600; }
-  .banner-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
-  .layout { display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:18px; align-items:start; }
-  .rail { position:sticky; top:16px; }
-  @media (max-width: 1180px) { .layout { grid-template-columns:minmax(0, 1fr); } .rail { position:static; } }
-  @media (max-width: 700px) {
-    .hero { grid-template-columns:minmax(0, 1fr); } .countdown { text-align:left; }
-    .options { grid-template-columns:minmax(0, 1fr); }
-    .timeline li { flex-direction:column; gap:0; }
-  }
+  .hero { position:relative; overflow:hidden; padding:24px 26px; }
+  .hero::before { content:""; position:absolute; inset:0 0 auto 0; height:120px; pointer-events:none; opacity:.9; }
+  .hero.t-crit::before { background:linear-gradient(180deg, var(--crit-bg), transparent); }
+  .hero.t-warn::before { background:linear-gradient(180deg, var(--warn-bg), transparent); }
+  .hero.t-info::before { background:linear-gradient(180deg, var(--info-bg), transparent); }
+  .hero.t-ok::before { background:linear-gradient(180deg, var(--ok-bg), transparent); }
+  .hero > * { position:relative; }
+  .hero-top { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:20px; align-items:start; }
+  .hero h1 { font-size:27px; margin:6px 0 10px; }
+  .statusline { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14.5px; color:var(--ink-2); }
+  .countdown { text-align:right; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:12px 16px; box-shadow:var(--shadow-sm); min-width:170px; }
+  .countdown .n { font-size:38px; font-weight:750; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .countdown .l { color:var(--muted); font-size:12.5px; margin-top:4px; }
+  .kpis { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0; margin-top:20px; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--surface); }
+  .kpi { padding:12px 16px; border-right:1px solid var(--line); }
+  .kpi:last-child { border-right:0; }
+  .kpi .k { display:flex; gap:6px; align-items:center; color:var(--muted); font-size:12px; font-weight:500; }
+  .kpi .v { font-size:18px; font-weight:700; margin-top:3px; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .kpi .s { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .kpi.urgent .v { color:var(--crit); }
+  .facts { display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:16px; font-size:13px; color:var(--ink-2); }
+  .facts .k { color:var(--muted); margin-right:4px; } .facts b { color:var(--ink); font-weight:600; }
+  .banner-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; font-size:13px; }
+  .briefing { margin-top:16px; display:grid; grid-template-columns:auto 1fr; gap:12px; }
+  .briefing .badge { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent); }
 
-  .timeline { list-style:none; margin:6px 0 0; padding:0; position:relative; }
-  .timeline::before { content:""; position:absolute; left:11px; top:6px; bottom:6px; width:2px; background:var(--line-2); }
-  .timeline li { position:relative; padding:0 0 14px 38px; display:flex; justify-content:space-between; gap:12px; }
-  .timeline .dot { position:absolute; left:4px; top:3px; width:16px; height:16px; border-radius:50%; background:#fff; border:2px solid var(--line-2); }
-  .timeline .past .dot { background:var(--line-2); } .timeline .soon .dot { border-color:var(--warn); background:var(--warn-bg); }
-  .timeline .upcoming .dot { border-color:var(--accent); }
-  .timeline .today .dot { border-color:var(--ink); background:var(--ink); width:12px; height:12px; left:6px; top:5px; }
-  .timeline .today { color:var(--ink); font-weight:600; } .timeline .past { color:var(--muted); }
-  .timeline .etd .dot { border-color:var(--ok); background:var(--ok); } .timeline .etd .lbl { font-weight:700; }
-  .timeline .when { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .routebar { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px; }
+  .rstage { position:relative; border:1px solid var(--line); border-radius:var(--r); padding:12px 12px 12px 14px; background:var(--surface-2); }
+  .rstage .top { display:flex; align-items:center; gap:8px; font-weight:650; font-size:13px; }
+  .rstage .ico { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--ok-bg); color:var(--ok); flex:none; }
+  .rstage.warn .ico { background:var(--warn-bg); color:var(--warn); } .rstage.crit .ico { background:var(--crit-bg); color:var(--crit); }
+  .rstage.crit { border-color:var(--crit-line); background:linear-gradient(180deg, var(--crit-bg), var(--surface-2) 70%); }
+  .rstage.warn { border-color:var(--warn-line); }
+  .rstage .detail { font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-top:6px; }
+  .rstage .note { font-size:12px; color:var(--ink-2); margin-top:4px; line-height:1.4; }
+  .rstage:not(:last-child)::after { content:""; position:absolute; right:-9px; top:26px; width:8px; height:2px; background:var(--line-2); }
 
-  .finding { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; padding:12px 0; border-bottom:1px solid var(--line); }
-  .finding:last-child { border-bottom:0; padding-bottom:0; }
-  .finding > .pill { align-self:start; }
-  .finding .title { font-weight:650; } .finding .code { font-family:var(--mono); font-size:11.5px; color:var(--muted); }
-  .finding .detail { color:var(--ink-2); font-size:13px; }
-  .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+  .layout { display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:20px; align-items:start; }
+  .rail { position:sticky; top:20px; }
+  .rail .card { padding:18px; }
 
-  .options { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; }
-  .opt { border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; background:var(--surface); display:flex; flex-direction:column; gap:10px; position:relative; }
-  .opt.suggested { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .stepper { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(118px, 1fr); overflow-x:auto; padding:6px 2px 4px; }
+  .step { position:relative; padding:26px 10px 0 0; }
+  .step::before { content:""; position:absolute; top:9px; left:0; right:0; height:2px; background:var(--line-2); }
+  .step:first-child::before { left:9px; } .step:last-child::before { right:calc(100% - 10px); }
+  .step .dot { position:absolute; top:2px; left:0; width:16px; height:16px; border-radius:50%; background:var(--surface); border:2px solid var(--line-2); }
+  .step.past .dot { background:var(--line-2); } .step.past { color:var(--muted); }
+  .step.soon .dot { border-color:var(--warn); background:var(--warn-bg); box-shadow:0 0 0 4px var(--warn-bg); }
+  .step.upcoming .dot { border-color:var(--accent); }
+  .step.today .dot { background:var(--ink); border-color:var(--ink); box-shadow:0 0 0 4px var(--accent-soft); }
+  .step.etd .dot { background:var(--ok); border-color:var(--ok); box-shadow:0 0 0 4px var(--ok-bg); }
+  .step .lbl { font-weight:600; font-size:13px; line-height:1.3; }
+  .step.today .lbl { color:var(--ink); }
+  .step .when { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; margin-top:2px; }
+
+  .finding { display:grid; grid-template-columns:36px minmax(0, 1fr); gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .finding:first-of-type { padding-top:0; } .finding:last-child { border-bottom:0; padding-bottom:0; }
+  .finding .ico { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; }
+  .finding .title { font-weight:650; font-size:14.5px; letter-spacing:-.005em; }
+  .finding .code { font-family:var(--mono); font-size:11px; color:var(--muted); }
+  .finding .detail { color:var(--ink-2); font-size:13px; margin-top:6px; }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .finding details { margin-top:8px; } .finding details summary { font-size:12.5px; color:var(--accent); min-height:28px; font-weight:600; }
+
+  .opt-toolbar { display:flex; gap:10px; align-items:center; }
+  .seg { display:inline-flex; background:var(--surface-3); border:1px solid var(--line); border-radius:11px; padding:3px; gap:2px; }
+  .seg button { min-height:30px; padding:3px 12px; background:transparent; color:var(--ink-2); box-shadow:none; border-radius:8px; font-weight:600; font-size:12.5px; }
+  .seg button[aria-pressed="true"] { background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); }
+  .options { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap:16px; }
+  .opt { border:1px solid var(--line); border-radius:var(--r-lg); padding:16px; background:var(--surface); display:flex; flex-direction:column; gap:12px; position:relative;
+    transition-property:box-shadow, border-color, transform; transition-duration:180ms; transition-timing-function:var(--ease); }
+  .opt:hover { box-shadow:var(--shadow); }
+  .opt.suggested { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft), var(--shadow); }
   .opt.dim { background:var(--surface-2); }
-  .opt .ribbon { position:absolute; top:-10px; right:14px; background:var(--accent); color:#fff; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; }
-  .opt h3 { font-size:15px; margin:0; }
-  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
-  .stat { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 10px; }
-  .stat .k { color:var(--muted); font-size:11.5px; } .stat .v { font-weight:700; font-size:15px; font-variant-numeric:tabular-nums; }
-  .opt ul { margin:4px 0; padding-left:18px; } .opt dl { display:grid; grid-template-columns:120px 1fr; gap:4px 10px; margin:8px 0 0; font-size:12.5px; }
-  .opt dt { color:var(--muted); } .opt dd { margin:0; }
-  .why { background:var(--muted-bg); border-radius:var(--radius-sm); padding:8px 10px; font-size:12.5px; }
-  .why.crit { background:var(--crit-bg); color:#7a271a; } .why.info { background:var(--info-bg); color:#194185; }
+  .opt.dim h3 { color:var(--ink-2); }
+  .opt .ribbon { position:absolute; top:-11px; left:16px; display:inline-flex; gap:5px; align-items:center; background:linear-gradient(180deg, var(--accent-2), var(--accent)); color:var(--accent-ink); font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px; box-shadow:var(--shadow-sm); }
+  .opt .ribbon .ic { width:13px; height:13px; }
+  .opt h3 { font-size:15px; margin:0; line-height:1.35; }
+  .stats { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+  .stat { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:9px 11px; }
+  .stat .k { color:var(--muted); font-size:11.5px; display:flex; gap:5px; align-items:center; } .stat .k .ic { width:13px; height:13px; }
+  .stat .v { font-weight:700; font-size:15.5px; font-variant-numeric:tabular-nums; margin-top:1px; }
+  .stat.good .v { color:var(--ok); }
+  .why { border-radius:10px; padding:10px 12px; font-size:12.5px; }
+  .why ul { margin:4px 0 0; padding-left:18px; }
+  .why.crit { background:var(--crit-bg); color:var(--crit); border:1px solid var(--crit-line); }
+  .why.info { background:var(--info-bg); color:var(--info); border:1px solid var(--info-line); }
+  .why li { color:var(--ink-2); }
+  .opt dl { display:grid; grid-template-columns:110px minmax(0, 1fr); gap:5px 10px; margin:10px 0 0; font-size:12.5px; }
+  .opt dt { color:var(--muted); } .opt dd { margin:0; } .opt dd ul { margin:0; padding-left:16px; }
+  .opt .push { margin-top:auto; }
+  .compare td, .compare th { white-space:nowrap; } .compare td.wrap { white-space:normal; min-width:220px; }
+  .compare tr.suggested td { background:var(--accent-soft); }
 
-  .edit-list { display:flex; flex-direction:column; gap:4px; }
-  .edit-list a { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:6px; color:var(--ink-2); border:1px solid transparent; }
-  .edit-list a:hover { background:var(--surface-2); border-color:var(--line); text-decoration:none; }
-  .diff { display:flex; flex-wrap:wrap; gap:6px; }
+  .edit-list { display:flex; flex-direction:column; gap:2px; }
+  .edit-list a { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; min-height:40px; border-radius:9px; color:var(--ink-2); transition-property:background-color; transition-duration:120ms; }
+  .edit-list a:hover { background:var(--surface-2); text-decoration:none; }
+  .edit-list a .ic { color:var(--muted); }
+  .decision-log { border-left:3px solid var(--accent); }
+
+  @media (max-width: 1240px) { .routebar { grid-template-columns:repeat(3, minmax(0, 1fr)); } .rstage:nth-child(3)::after { display:none; } }
+  @media (max-width: 1180px) { .layout { grid-template-columns:minmax(0, 1fr); } .rail { position:static; } }
+  @media (max-width: 760px) {
+    .hero { padding:18px; } .hero-top { grid-template-columns:minmax(0, 1fr); } .countdown { text-align:left; }
+    .kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); } .kpi:nth-child(2) { border-right:0; } .kpi:nth-child(-n+2) { border-bottom:1px solid var(--line); }
+    .routebar { grid-template-columns:minmax(0, 1fr); } .rstage::after { display:none; }
+    .stepper { grid-auto-flow:row; grid-auto-columns:auto; }
+    .step { padding:0 0 14px 28px; } .step::before { top:0; bottom:0; left:7px; right:auto; width:2px; height:auto; }
+    .step:first-child::before { top:9px; left:7px; } .step:last-child::before { bottom:calc(100% - 10px); right:auto; }
+  }
 {% endblock %}
 {% block content %}
-<div class="crumbs"><a href="/">Exceptions</a> / Shipment {{ run.scenario_id }} / <span class="mono">{{ run.run_id }}</span></div>
-{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
-<div class="notice">{{ r.synthetic_notice }}</div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Exceptions</a>{{ ui.icon("chev") }}<span>Shipment {{ run.scenario_id }}</span>{{ ui.icon("chev") }}<span class="mono">{{ run.run_id }}</span></nav>
+{% if error %}<div class="error" role="alert">{{ ui.icon("alert") }}<div>{{ error }}</div></div>{% endif %}
 
-<section class="card">
-  <div class="hero">
+<section class="card hero t-{{ v.status.tone }} rise">
+  <div class="hero-top">
     <div>
       <div class="eyebrow">Shipment {{ run.scenario_id }} · simulated date {{ run.sim_now }} · LLM {{ run.llm_provider }}
         {% if run.parent_run_id %} · follows <a href="/runs/{{ run.parent_run_id }}" class="mono">{{ run.parent_run_id }}</a>{% endif %}</div>
       <h1>{{ r.scenario_title }}</h1>
-      <div class="banner-row">
-        <span class="pill pill-lg tone-{{ v.status.tone }}"><span aria-hidden="true">{{ v.status.icon }}</span> {{ v.status.label }}</span>
-        <span>{{ v.status.sentence }}</span>
-      </div>
-      <div class="small muted" style="margin-top:6px">Outcome code <span class="mono">{{ r.outcome }}</span> · status <span class="mono">{{ run.status }}</span></div>
+      <div class="statusline">{{ ui.pill(v.status.tone, v.status.label, "pill-lg") }}<span class="pretty">{{ v.status.sentence }}</span></div>
+      <div class="small muted" style="margin-top:8px">Outcome <span class="mono">{{ r.outcome }}</span> · status <span class="mono">{{ run.status }}</span></div>
     </div>
     {% if v.days_to_etd is not none %}
-    <div class="countdown"><div class="n">{{ v.days_to_etd }}</div><div class="l">days to booked departure<br>{{ v.shipment.etd }}</div></div>
+    <div class="countdown"><div class="n">{{ v.days_to_etd }}</div><div class="l">days to booked departure<br><span class="mono">{{ v.shipment.etd }}</span></div></div>
     {% endif %}
   </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="k">{{ ui.icon("ship") }} Departure</div><div class="v">{{ v.shipment.etd or "–" }}</div><div class="s">{{ ui.days(v.days_to_etd) }}</div></div>
+    <div class="kpi {{ 'urgent' if v.act_by_in_days is not none and v.act_by_in_days <= 3 else '' }}"><div class="k">{{ ui.icon("clock") }} Act by</div><div class="v">{{ v.suggested.latest_action_date if v.suggested and v.suggested.latest_action_date else "–" }}</div><div class="s">{% if v.suggested %}{{ ui.days(v.act_by_in_days) }} · suggested path{% else %}no workable path yet{% endif %}</div></div>
+    <div class="kpi"><div class="k">{{ ui.icon("alert") }} Findings</div><div class="v">{{ v.critical }} <span class="muted" style="font-weight:500; font-size:14px">critical</span></div><div class="s">{{ v.warnings }} warning{{ '' if v.warnings == 1 else 's' }}</div></div>
+    <div class="kpi"><div class="k">{{ ui.icon("layers") }} Options</div><div class="v">{{ v.workable }} <span class="muted" style="font-weight:500; font-size:14px">workable</span></div><div class="s">of {{ r.options | length }} assessed</div></div>
+  </div>
+
   <div class="facts">
-    <div class="fact"><div class="k">Order</div><div class="v">{{ v.shipment.order_id or "–" }}</div></div>
-    <div class="fact"><div class="k">Product</div><div class="v">{{ v.shipment.description or "–" }}</div><div class="small muted mono">{{ v.shipment.sku }}</div></div>
-    <div class="fact"><div class="k">Destination</div><div class="v">{{ v.shipment.destination or "–" }}</div></div>
-    <div class="fact"><div class="k">Quantity</div><div class="v">{% if v.shipment.quantity_cases %}{{ "{:,}".format(v.shipment.quantity_cases) }} cases{% else %}–{% endif %}</div><div class="small muted">{{ v.shipment.pallets }} pallets</div></div>
-    <div class="fact"><div class="k">Customer</div><div class="v">{{ v.shipment.customer or "–" }}</div></div>
+    <span><span class="k">Order</span><b>{{ v.shipment.order_id or "–" }}</b></span>
+    <span><span class="k">Product</span><b>{{ v.shipment.description or "–" }}</b> <span class="mono muted">{{ v.shipment.sku }}</span></span>
+    <span><span class="k">Destination</span><b>{{ v.shipment.destination or "–" }}</b></span>
+    <span><span class="k">Quantity</span><b>{% if v.shipment.quantity_cases %}{{ "{:,}".format(v.shipment.quantity_cases) }} cases{% else %}–{% endif %}</b> · {{ v.shipment.pallets }} pallets</span>
+    <span><span class="k">Customer</span><b>{{ v.shipment.customer or "–" }}</b></span>
   </div>
-  <div class="banner-row">
-    <span class="small"><b>Trigger:</b> {{ run.trigger.summary }} <span class="muted">({{ run.trigger.received_at }})</span></span>
-  </div>
-  {% if r.manual_refs %}<div class="banner-row"><span class="pill tone-manual">✎ what-if data</span>
-    <span class="small">This run uses manually entered records ({{ r.manual_refs | join(", ") }}), marked ✎ below.
-    <a href="/">Reset the shipment's data</a> to go back to the original.</span></div>{% endif %}
-  {% if r.recheck_diff %}<div class="banner-row"><b class="small">Re-check result:</b>
-    <span class="diff">
-      {% for c in r.recheck_diff.resolved %}<span class="pill tone-ok">✓ resolved {{ c }}</span>{% endfor %}
-      {% for c in r.recheck_diff.new %}<span class="pill tone-crit">+ new {{ c }}</span>{% endfor %}
-      {% for c in r.recheck_diff.still_open %}<span class="pill tone-muted">open {{ c }}</span>{% endfor %}
+  <div class="banner-row"><b>Trigger:</b> <span>{{ run.trigger.summary }}</span> <span class="muted small">({{ run.trigger.received_at }})</span></div>
+  {% if r.manual_refs %}<div class="banner-row"><span class="pill tone-manual">{{ ui.icon("edit") }}<span>what-if data</span></span>
+    <span class="small">This run uses manually entered records ({{ r.manual_refs | join(", ") }}), marked ✎ below. <a href="/">Reset the shipment's data</a> to go back to the original.</span></div>{% endif %}
+  {% if r.recheck_diff %}<div class="banner-row"><b>Re-check result:</b>
+      {% for c in r.recheck_diff.resolved %}<span class="pill tone-ok">{{ ui.icon("check") }}<span>resolved {{ c }}</span></span>{% endfor %}
+      {% for c in r.recheck_diff.new %}<span class="pill tone-crit">{{ ui.icon("alert") }}<span>new {{ c }}</span></span>{% endfor %}
+      {% for c in r.recheck_diff.still_open %}<span class="pill tone-muted">{{ ui.icon("dot") }}<span>open {{ c }}</span></span>{% endfor %}
       {% if not (r.recheck_diff.resolved or r.recheck_diff.new or r.recheck_diff.still_open) %}<span class="small muted">no findings before or after</span>{% endif %}
-    </span></div>{% endif %}
-  <div class="callout" style="margin-top:14px">
-    <div class="small" style="font-weight:650; margin-bottom:4px">Agent briefing {% if run.llm_provider == "demo" %}<span class="muted" style="font-weight:400">(template from the deterministic demo provider)</span>{% endif %}</div>
-    <div>{{ r.explanation }}</div>
-    <div class="small muted" style="margin-top:6px">{{ r.limits }}</div>
+  </div>{% endif %}
+  <div class="briefing callout">
+    <span class="badge">{{ ui.icon("sparkle", "ic-lg") }}</span>
+    <div><div class="small" style="font-weight:650">Agent briefing {% if run.llm_provider == "demo" %}<span class="muted" style="font-weight:400">· template from the deterministic demo provider</span>{% endif %}</div>
+      <div class="pretty" style="margin-top:2px">{{ r.explanation }}</div>
+      <div class="small muted" style="margin-top:6px">{{ r.limits }}</div></div>
+  </div>
+</section>
+
+<section class="card rise rise-2" id="route">
+  <div class="card-head"><h2>{{ ui.icon("route", "ic-lg") }} Route health</h2><span class="small muted">Where the shipment breaks, stage by stage</span></div>
+  <div class="routebar">
+    {% for s in v.stages %}
+    <div class="rstage {{ s.tone }}">
+      <div class="top"><span class="ico">{{ ui.icon(s.icon) }}</span>{{ s.label }}</div>
+      {% if s.detail %}<div class="detail">{{ s.detail }}</div>{% endif %}
+      <div class="note pretty">{{ ui.tone_icon(s.tone) }} {{ s.note }}</div>
+    </div>
+    {% endfor %}
   </div>
 </section>
 
 <div class="layout">
 <div>
   {% if v.timeline %}
-  <section class="card" id="path">
-    <div class="card-head"><h2>Suggested path</h2><span class="pill tone-{{ v.feasibility[v.suggested.option_id].tone }}">{{ v.feasibility[v.suggested.option_id].icon }} {{ v.feasibility[v.suggested.option_id].label }}</span></div>
-    <div style="font-weight:650">{{ v.suggested.title }}</div>
-    <div class="small muted" style="margin-bottom:12px">Lowest-delay {{ 'workable' if v.suggested.feasibility == 'feasible' else 'conditional' }} option, shown as a starting point. A person decides.
-      {% if v.act_by_in_days is not none %}<b>Act by {{ v.suggested.latest_action_date }}</b> ({{ v.act_by_in_days }} days).{% endif %}</div>
-    <ol class="timeline">
+  <section class="card rise rise-3" id="path">
+    <div class="card-head"><h2>{{ ui.icon("calendar", "ic-lg") }} Suggested path</h2>{{ ui.pill(v.feasibility[v.suggested.option_id].tone, v.feasibility[v.suggested.option_id].label) }}</div>
+    <div style="font-weight:650; font-size:15px" class="balance">{{ v.suggested.title }}</div>
+    <div class="small muted pretty" style="margin:2px 0 16px">Lowest-delay {{ 'workable' if v.suggested.feasibility == 'feasible' else 'conditional' }} option, shown as a starting point. A person decides.
+      {% if v.act_by_in_days is not none %}<b style="color:var(--ink)">Act by {{ v.suggested.latest_action_date }}</b> ({{ ui.days(v.act_by_in_days) }}).{% endif %}</div>
+    <ol class="stepper" style="list-style:none; margin:0">
       {% for s in v.timeline %}
-      <li class="{{ s.state }} {{ 'etd' if s.key in ['etd', 'balance_etd'] else '' }}">
+      <li class="step {{ s.state }} {{ 'etd' if s.key in ['etd', 'balance_etd'] else '' }}">
         <span class="dot" aria-hidden="true"></span>
-        <span class="lbl">{{ s.label }}{% if s.state == 'soon' %} <span class="pill tone-warn">soon</span>{% endif %}</span>
-        <span class="when">{{ s.date }}{% if s.key != 'today' %} <span class="muted small">{% if s.in_days < 0 %}{{ -s.in_days }} d ago{% elif s.in_days == 0 %}today{% else %}in {{ s.in_days }} d{% endif %}</span>{% endif %}</span>
+        <div class="lbl">{{ s.label }}</div>
+        <div class="when"><span class="mono">{{ s.date }}</span>{% if s.key != 'today' %} · {{ ui.days(s.in_days) }}{% endif %}{% if s.state == 'soon' %} <span class="pill tone-warn" style="padding:0 7px; font-size:11px">soon</span>{% endif %}</div>
       </li>
       {% endfor %}
     </ol>
   </section>
   {% endif %}
 
-  <section class="card" id="findings">
-    <div class="card-head"><h2 class="section-title">Findings <span class="count">{{ r.findings | length }}</span></h2>
+  <section class="card rise rise-3" id="findings">
+    <div class="card-head"><h2>{{ ui.icon("alert", "ic-lg") }} Findings <span class="count">{{ r.findings | length }}</span></h2>
       <span class="small muted">{{ v.critical }} critical · {{ v.warnings }} warning{{ '' if v.warnings == 1 else 's' }}</span></div>
-    {% if r.missing_evidence %}<div class="error">Missing evidence: {{ r.missing_evidence | join(", ") }}</div>{% endif %}
-    {% for f in r.findings %}
+    {% if r.missing_evidence %}<div class="error">{{ ui.icon("alert") }}<div>Missing evidence: {{ r.missing_evidence | join(", ") }}</div></div>{% endif %}
+    {% for f in r.findings %}{% set tone = 'crit' if f.severity == 'critical' else 'warn' %}
     <div class="finding">
-      <span class="pill tone-{{ 'crit' if f.severity == 'critical' else 'warn' }}">{{ '⛔' if f.severity == 'critical' else '⚠' }} {{ f.severity }}</span>
+      <span class="ico tone-{{ tone }}" style="border:1px solid">{{ ui.tone_icon(tone) }}</span>
       <div>
-        <div class="title">{{ f.title }}</div>
-        <div class="code">{{ f.code }}</div>
-        <div class="detail">{{ f.detail }}</div>
+        <div class="title balance">{{ f.title }}</div>
+        <div class="code">{{ f.code }} · {{ f.severity }}</div>
+        <div class="detail pretty">{{ f.detail }}</div>
         <div class="tags">
-          {% if f.hold %}<span class="pill tone-crit">hold plan of record</span>{% endif %}
-          {% if f.needs_human %}<span class="pill tone-muted">needs human review</span>{% endif %}
+          {% if f.hold %}<span class="pill tone-crit">{{ ui.icon("stop") }}<span>hold plan of record</span></span>{% endif %}
+          {% if f.needs_human %}<span class="pill tone-muted">{{ ui.icon("user") }}<span>needs human review</span></span>{% endif %}
         </div>
-        <div>{{ evlinks(f.evidence) }}</div>
-        {% for ref in f.references %}<div class="small"><a href="{{ ref }}" target="_blank" rel="noopener">Source: {{ ref }}</a></div>{% endfor %}
+        <details>
+          <summary>{{ ui.icon("chev", "chev") }} Evidence and sources ({{ f.evidence | length + f.references | length }})</summary>
+          <div>{{ evlinks(f.evidence) }}</div>
+          {% for ref in f.references %}<div class="small" style="margin-top:4px">{{ ui.icon("file") }} <a href="{{ ref }}" target="_blank" rel="noopener">{{ ref }}</a></div>{% endfor %}
+        </details>
       </div>
     </div>
-    {% else %}<p class="muted">No open exceptions on current records.</p>{% endfor %}
+    {% else %}<div class="muted" style="display:flex; gap:8px; align-items:center">{{ ui.icon("check") }} No open exceptions on current records.</div>{% endfor %}
   </section>
 
   {% if r.options %}
-  <section class="card" id="options">
-    <div class="card-head"><h2>Recovery options for human review</h2></div>
-    <p class="small muted" style="margin-top:-6px">Dates come from scenario lead times. <b>Conditional</b> means it waits on an approval or unverified input.
+  <section class="card rise rise-4" id="options">
+    <div class="card-head"><h2>{{ ui.icon("layers", "ic-lg") }} Recovery options for human review</h2>
+      <div class="seg" role="group" aria-label="Option view"><button type="button" data-view="cards" aria-pressed="true">Cards</button><button type="button" data-view="compare" aria-pressed="false">Compare</button></div></div>
+    <p class="small muted pretty" style="margin:-6px 0 16px">Dates come from scenario lead times. <b>Conditional</b> means it waits on an approval or unverified input.
       <b>Blocked</b> means it depends on unverified eligibility, an unapproved label or a missing certificate. <b>Not supported</b> means someone proposed it but nothing shows it exists.</p>
-    <div class="options">
+    <div class="options" data-pane="cards">
     {% for o in r.options %}{% set fz = v.feasibility[o.option_id] %}{% set is_suggested = v.suggested and v.suggested.option_id == o.option_id %}
       <article class="opt {{ 'suggested' if is_suggested else '' }} {{ 'dim' if o.feasibility in ['blocked', 'unsupported'] else '' }}">
-        {% if is_suggested %}<span class="ribbon">Suggested start</span>{% endif %}
-        <div><span class="pill tone-{{ fz.tone }}">{{ fz.icon }} {{ fz.label }}</span> <span class="mono muted">{{ o.option_id }}</span></div>
-        <h3>{{ o.title }}</h3>
-        <div class="small">{{ o.action }}</div>
+        {% if is_suggested %}<span class="ribbon">{{ ui.icon("sparkle") }} Suggested start</span>{% endif %}
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:{{ '4px' if is_suggested else '0' }}">{{ ui.pill(fz.tone, fz.label) }} <span class="mono muted">{{ o.option_id }}</span></div>
+        <h3 class="balance">{{ o.title }}</h3>
+        <div class="small pretty" style="color:var(--ink-2)">{{ o.action }}</div>
         {% if o.feasibility not in ['blocked', 'unsupported'] %}
         <div class="stats">
-          <div class="stat"><div class="k">Departs</div><div class="v">{{ o.resulting_etd or "–" }}</div></div>
-          <div class="stat"><div class="k">Delay</div><div class="v">{% if o.delay_days is none %}–{% elif o.delay_days == 0 %}none{% else %}{{ o.delay_days }} days{% endif %}</div></div>
-          <div class="stat"><div class="k">Extra cost (est.)</div><div class="v">{{ money(o.est_cost_usd) }}</div></div>
-          <div class="stat"><div class="k">Act by</div><div class="v">{{ o.latest_action_date or "–" }}</div></div>
+          <div class="stat"><div class="k">{{ ui.icon("ship") }} Departs</div><div class="v">{{ o.resulting_etd or "–" }}</div></div>
+          <div class="stat {{ 'good' if o.delay_days == 0 else '' }}"><div class="k">{{ ui.icon("clock") }} Delay</div><div class="v">{% if o.delay_days is none %}–{% elif o.delay_days == 0 %}none{% else %}{{ o.delay_days }} days{% endif %}</div></div>
+          <div class="stat"><div class="k">{{ ui.icon("scale") }} Extra cost (est.)</div><div class="v">{{ money(o.est_cost_usd) }}</div></div>
+          <div class="stat"><div class="k">{{ ui.icon("calendar") }} Act by</div><div class="v">{{ o.latest_action_date or "–" }}</div></div>
         </div>
         {% endif %}
-        {% if o.blockers %}<div class="why crit"><b>Why not:</b><ul>{% for b in o.blockers %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
-        {% if o.conditions %}<div class="why info"><b>Only if:</b><ul>{% for c in o.conditions %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if o.blockers %}<div class="why crit"><b>Why not</b><ul>{% for b in o.blockers %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if o.conditions %}<div class="why info"><b>Only if</b><ul>{% for c in o.conditions %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}
         <details>
-          <summary class="small">Owner, approvals, assumptions, evidence</summary>
+          <summary class="small">{{ ui.icon("chev", "chev") }} Owner, approvals, assumptions, evidence</summary>
           <dl>
             <dt>Owner</dt><dd>{{ o.owner }}</dd>
             <dt>Addresses</dt><dd class="mono">{{ o.addresses | join(", ") }}</dd>
@@ -188,61 +266,73 @@
             {% if o.packaging_at_risk_usd is not none %}<dt>Packaging at risk</dt><dd>${{ "{:,.2f}".format(o.packaging_at_risk_usd) }}</dd>{% endif %}
             <dt>Approvals</dt><dd>{% if o.approvals_required %}<ul>{% for a in o.approvals_required %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}–{% endif %}</dd>
             {% if o.assumptions %}<dt>Assumptions</dt><dd><ul>{% for a in o.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></dd>{% endif %}
-            {% if o.timeline %}<dt>Timeline</dt><dd>{% for k, val in o.timeline.items() %}{{ k }}: {{ val }}<br>{% endfor %}</dd>{% endif %}
+            {% if o.timeline %}<dt>Timeline</dt><dd class="mono">{% for k, val in o.timeline.items() %}{{ k }}: {{ val }}<br>{% endfor %}</dd>{% endif %}
             <dt>Evidence</dt><dd>{{ evlinks(o.evidence) }}</dd>
           </dl>
         </details>
         {% if run.status == "AWAITING_HUMAN_REVIEW" and o.feasibility in ['feasible', 'conditional'] %}
-        <button type="button" class="btn-secondary btn-sm" data-choose="{{ o.option_id }}">Choose this option →</button>
+        <button type="button" class="btn-secondary btn-sm push" data-choose="{{ o.option_id }}">Choose this option {{ ui.icon("arrow") }}</button>
         {% endif %}
       </article>
     {% endfor %}
     </div>
+    <div class="table-wrap compare" data-pane="compare" hidden><table>
+      <thead><tr><th>Option</th><th>Status</th><th>Departs</th><th>Delay</th><th>Extra cost</th><th>Act by</th><th>Approvals</th></tr></thead>
+      <tbody>{% for o in r.options %}{% set fz = v.feasibility[o.option_id] %}
+        <tr class="{{ 'suggested' if v.suggested and v.suggested.option_id == o.option_id else '' }}">
+          <td class="wrap"><b>{{ o.title }}</b><div class="mono muted">{{ o.option_id }}</div></td>
+          <td>{{ ui.pill(fz.tone, fz.label) }}</td>
+          <td>{{ o.resulting_etd or "–" }}</td>
+          <td>{% if o.delay_days is none %}–{% elif o.delay_days == 0 %}none{% else %}{{ o.delay_days }} d{% endif %}</td>
+          <td>{{ money(o.est_cost_usd) }}</td><td>{{ o.latest_action_date or "–" }}</td><td>{{ o.approvals_required | length }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
   </section>
   {% endif %}
 
-  <section class="card" id="history">
-    <div class="card-head"><h2>How the agent got here</h2>
-      <span class="small muted">{{ r.metrics.processing_ms }} ms · {{ r.metrics.tool_calls }} tool calls · LLM calls {{ r.metrics.llm_calls }} · cost ${{ r.metrics.llm_cost_usd }}</span></div>
+  <section class="card rise rise-5" id="history">
+    <div class="card-head"><h2>{{ ui.icon("history", "ic-lg") }} How the agent got here</h2>
+      <span class="small muted tnum">{{ r.metrics.processing_ms }} ms · {{ r.metrics.tool_calls }} tool calls · LLM calls {{ r.metrics.llm_calls }} · cost ${{ r.metrics.llm_cost_usd }}</span></div>
     <details>
-      <summary>Tool calls <span class="count">{{ r.tool_calls | length }}</span></summary>
-      <table style="margin-top:8px">
-        <tr><th>#</th><th>Tool</th><th>Chosen by</th><th>Why</th><th>Returned</th></tr>
-        {% for c in r.tool_calls %}
+      <summary>{{ ui.icon("chev", "chev") }} Tool calls <span class="count">{{ r.tool_calls | length }}</span></summary>
+      <div class="table-wrap" style="margin-top:10px"><table>
+        <thead><tr><th>#</th><th>Tool</th><th>Chosen by</th><th>Why</th><th>Returned</th></tr></thead>
+        <tbody>{% for c in r.tool_calls %}
         <tr><td>{{ c.step }}</td><td class="mono">{{ c.tool }}({% for k, val in c.args.items() %}{{ k }}={{ val }}{% if not loop.last %}, {% endif %}{% endfor %})</td>
-            <td>{% if c.chosen_by == 'checklist' %}<span class="pill tone-info">checklist</span>{% else %}{{ c.chosen_by }}{% endif %}</td>
+            <td>{% if c.chosen_by == 'checklist' %}<span class="pill tone-info">{{ ui.icon("check") }}<span>checklist</span></span>{% else %}{{ c.chosen_by }}{% endif %}</td>
             <td class="small">{{ c.reason }}</td><td class="small mono">{{ c.returned | join(", ") }}</td></tr>
-        {% endfor %}
-      </table>
+        {% endfor %}</tbody>
+      </table></div>
     </details>
-    <details style="margin-top:12px">
-      <summary>Claims read from emails <span class="count">{{ r.claims | length }}</span></summary>
+    <details style="margin-top:8px">
+      <summary>{{ ui.icon("chev", "chev") }} Claims read from emails <span class="count">{{ r.claims | length }}</span></summary>
       {% if r.claims %}
-      <table style="margin-top:8px">
-        <tr><th>Type</th><th>Subject</th><th>Value</th><th>Quote (verified verbatim)</th><th>Source</th></tr>
-        {% for c in r.claims %}<tr><td>{{ c.claim_type }}</td><td>{{ c.subject }}</td><td>{{ c.value }}</td><td class="small">"{{ c.quote }}"</td><td>{{ evlinks([c.source]) }}</td></tr>{% endfor %}
-      </table>
+      <div class="table-wrap" style="margin-top:10px"><table>
+        <thead><tr><th>Type</th><th>Subject</th><th>Value</th><th>Quote (verified verbatim)</th><th>Source</th></tr></thead>
+        <tbody>{% for c in r.claims %}<tr><td>{{ c.claim_type }}</td><td>{{ c.subject }}</td><td class="mono">{{ c.value }}</td><td class="small">"{{ c.quote }}"</td><td>{{ evlinks([c.source]) }}</td></tr>{% endfor %}</tbody>
+      </table></div>
       {% else %}<p class="muted">None.</p>{% endif %}
-      {% if r.rejected_claims %}<div class="error">Rejected LLM claims: {% for c in r.rejected_claims %}"{{ c.quote }}" ({{ c.rejected_because }}) {% endfor %}</div>{% endif %}
+      {% if r.rejected_claims %}<div class="error">{{ ui.icon("x") }}<div>Rejected LLM claims: {% for c in r.rejected_claims %}"{{ c.quote }}" ({{ c.rejected_because }}) {% endfor %}</div></div>{% endif %}
     </details>
-    <details style="margin-top:12px">
-      <summary>Audit log <span class="count">{{ audit | length }}</span> <span class="small muted" style="font-weight:400">append-only</span></summary>
-      <input type="search" placeholder="Filter the log, e.g. tool_call, finding, human" aria-label="Filter audit log" data-filter="audit-rows" style="margin:10px 0">
-      <table class="small"><tbody id="audit-rows">
+    <details style="margin-top:8px">
+      <summary>{{ ui.icon("chev", "chev") }} Audit log <span class="count">{{ audit | length }}</span> <span class="small muted" style="font-weight:400">append-only</span></summary>
+      <div class="search" style="position:relative; margin:10px 0">{{ ui.icon("search") }}<input type="search" placeholder="Filter the log, e.g. tool_call, finding, human" aria-label="Filter audit log" data-filter="audit-rows" style="margin:0; padding-left:36px"></div>
+      <div class="table-wrap"><table class="small"><tbody id="audit-rows">
         {% for a in audit %}<tr><td class="mono">{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.kind }}</td><td class="mono">{{ a.payload_json }}</td></tr>{% endfor %}
-      </tbody></table>
+      </tbody></table></div>
     </details>
   </section>
 </div>
 
 <aside class="rail">
-  <section class="card" id="decision">
-    <h2>Decision</h2>
+  <section class="card rise rise-2" id="decision">
+    <div class="card-head" style="margin-bottom:10px"><h2>{{ ui.icon("user", "ic-lg") }} Decision</h2>
+      {% if run.status == "AWAITING_HUMAN_REVIEW" %}<span class="pill tone-warn">{{ ui.icon("clock") }}<span>awaiting you</span></span>{% endif %}</div>
     {% for d in decisions %}
-      <div class="callout small" style="margin-bottom:10px"><b>{{ d.decided_by }}</b> ({{ d.role }}) · {{ d.decision }}{% if d.option_id %} → <span class="mono">{{ d.option_id }}</span>{% endif %}
+      <div class="callout decision-log small" style="margin-bottom:10px"><b>{{ d.decided_by }}</b> ({{ d.role }}) · {{ d.decision.replace('_', ' ') }}{% if d.option_id %} → <span class="mono">{{ d.option_id }}</span>{% endif %}
         <div class="muted">{{ d.ts }}</div>
-        {% if d.comment %}<div>"{{ d.comment }}"</div>{% endif %}
-        {% if d.outstanding_approvals %}<div style="margin-top:6px"><b>Still outstanding:</b><ul style="margin:4px 0; padding-left:18px">{% for a in d.outstanding_approvals %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}</div>
+        {% if d.comment %}<div style="margin-top:4px">"{{ d.comment }}"</div>{% endif %}
+        {% if d.outstanding_approvals %}<div style="margin-top:8px"><b>Still outstanding</b><ul style="margin:4px 0; padding-left:18px">{% for a in d.outstanding_approvals %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}</div>
     {% endfor %}
     {% if run.status == "AWAITING_HUMAN_REVIEW" %}
     <form method="post" action="/runs/{{ run.run_id }}/decision" id="decision-form">
@@ -253,63 +343,72 @@
       <label>Your name<input name="decided_by" id="decided-by" required autocomplete="name"></label>
       <label>Role<select name="role">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></label>
       <label>Comment<textarea name="comment" rows="2"></textarea></label>
-      <button class="btn-block">Record decision</button>
-      <p class="small muted" style="margin:8px 0 0">Recording a decision executes nothing. Owners act in their own systems.</p>
+      <button class="btn-block">{{ ui.icon("check") }} Record decision</button>
+      <p class="small muted" style="margin:10px 0 0">Recording a decision executes nothing. Owners act in their own systems.</p>
     </form>
-    {% elif not decisions %}<p class="muted small">No decision pending ({{ run.status | lower | replace('_', ' ') }}).</p>{% endif %}
+    {% elif not decisions %}<p class="muted small" style="margin:0">No decision pending ({{ run.status | lower | replace('_', ' ') }}).</p>{% endif %}
   </section>
 
-  <section class="card" id="whatif">
-    <h2>What-if input</h2>
-    <p class="small muted" style="margin-top:-6px">Change data and the agent re-runs. Every edit is a new version with your name, and nothing is overwritten.
+  <section class="card rise rise-3" id="whatif">
+    <div class="card-head" style="margin-bottom:8px"><h2>{{ ui.icon("edit", "ic-lg") }} What-if input</h2></div>
+    <p class="small muted pretty" style="margin:0 0 10px">Change data and the agent re-runs. Every edit is a new version with your name, and nothing is overwritten.
       Approvals, export-list entries, certificate issuance and label plant numbers you type are <b>self-declared</b>: they cannot make an option workable.</p>
     <div class="edit-list">
       {% for e in editable %}<a href="/records/{{ run.scenario_id }}/{{ e.record.record_id }}/{{ e.record.version }}#edit">
-        <span>✎ {{ e.type.replace('_', ' ') }}</span><span class="mono muted">{{ e.record.record_id }} v{{ e.record.version }}{% if e.record.is_manual %} ✎{% endif %}</span></a>{% endfor %}
+        <span style="display:flex; gap:8px; align-items:center">{{ ui.icon("edit") }} {{ e.type.replace('_', ' ') }}</span><span class="mono muted">{{ e.record.record_id }} v{{ e.record.version }}{% if e.record.is_manual %} ✎{% endif %}</span></a>{% endfor %}
     </div>
-    <details style="margin-top:12px">
-      <summary>Paste an email</summary>
+    <details style="margin-top:10px">
+      <summary>{{ ui.icon("chev", "chev") }}{{ ui.icon("mail") }} Paste an email</summary>
       <form method="post" action="/scenarios/{{ run.scenario_id }}/messages" style="margin-top:10px">
         <input type="hidden" name="from_run" value="{{ run.run_id }}">
         <label>Your name<input name="entered_by" required></label>
         <label>From<input name="sender" placeholder="planner@example.com"></label>
         <label>Subject<input name="subject"></label>
         <label>Email text<textarea name="body" rows="4" required placeholder="e.g. Line 3 at Plant 101 is down for maintenance until Jan 20."></textarea></label>
-        <button class="btn-secondary btn-block">Add email and re-run agent</button>
-        {% if run.llm_provider == "demo" %}<p class="small muted">Demo provider: only a few phrasings are recognised, for example "Plant 101 is down for
+        <button class="btn-secondary btn-block">{{ ui.icon("mail") }} Add email and re-run agent</button>
+        {% if run.llm_provider == "demo" %}<p class="small muted pretty">Demo provider: only a few phrasings are recognised, for example "Plant 101 is down for
           maintenance until Jan 20", "proofs … expected Dec 18", "needs 3 business days after proofs" or "ask USDA to expedite".
           Set <span class="mono">DERA_LLM_PROVIDER=anthropic</span> for real interpretation.</p>{% endif %}
       </form>
     </details>
   </section>
 
-  <section class="card">
-    <h2>Monitoring</h2>
-    {% if children %}<p class="small">Re-checked in: {% for c in children %}<a class="mono" href="/runs/{{ c.run_id }}">{{ c.run_id }}</a> ({{ c.outcome }}) {% endfor %}</p>{% endif %}
+  <section class="card rise rise-4">
+    <div class="card-head" style="margin-bottom:8px"><h2>{{ ui.icon("refresh", "ic-lg") }} Monitoring</h2></div>
+    {% if children %}<p class="small" style="margin:0 0 8px">Re-checked in: {% for c in children %}<a class="mono" href="/runs/{{ c.run_id }}">{{ c.run_id }}</a> ({{ c.outcome }}) {% endfor %}</p>{% endif %}
     {% if pending_update and not children %}
       <form method="post" action="/runs/{{ run.run_id }}/recheck">
-        <p class="small">Next simulated record update:<br><b>{{ pending_update.label }}</b> <span class="muted">({{ pending_update.received_at }})</span></p>
-        <button class="btn-secondary btn-block">Apply update and re-check</button>
+        <p class="small" style="margin:0 0 10px">Next simulated record update:<br><b>{{ pending_update.label }}</b> <span class="muted">({{ pending_update.received_at }})</span></p>
+        <button class="btn-secondary btn-block">{{ ui.icon("refresh") }} Apply update and re-check</button>
       </form>
-    {% elif not children %}<p class="muted small">No further simulated updates for this shipment.</p>{% endif %}
+    {% elif not children %}<p class="muted small" style="margin:0">No further simulated updates for this shipment.</p>{% endif %}
   </section>
 </aside>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
-  // "Choose this option" fills the decision form; the audit filter hides non-matching rows.
-  document.querySelectorAll("[data-choose]").forEach((btn) => btn.addEventListener("click", () => {
-    document.getElementById("decision-type").value = "select_option";
-    document.getElementById("option-select").value = btn.dataset.choose;
-    document.getElementById("decision").scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("decided-by").focus({ preventScroll: true });
-  }));
-  document.querySelectorAll("[data-filter]").forEach((input) => input.addEventListener("input", () => {
-    const q = input.value.toLowerCase();
-    document.querySelectorAll("#" + input.dataset.filter + " tr").forEach((row) => {
-      row.hidden = q && !row.textContent.toLowerCase().includes(q);
-    });
-  }));
+  (function () {
+    // "Choose this option" fills the decision form.
+    document.querySelectorAll("[data-choose]").forEach((btn) => btn.addEventListener("click", () => {
+      document.getElementById("decision-type").value = "select_option";
+      document.getElementById("option-select").value = btn.dataset.choose;
+      document.getElementById("decision").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("decided-by").focus({ preventScroll: true });
+    }));
+    // Cards / Compare toggle.
+    const viewButtons = [...document.querySelectorAll("[data-view]")];
+    viewButtons.forEach((b) => b.addEventListener("click", () => {
+      viewButtons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      document.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.view; });
+    }));
+    // Audit log filter.
+    document.querySelectorAll("[data-filter]").forEach((input) => input.addEventListener("input", () => {
+      const q = input.value.toLowerCase();
+      document.querySelectorAll("#" + input.dataset.filter + " tr").forEach((row) => {
+        row.hidden = q && !row.textContent.toLowerCase().includes(q);
+      });
+    }));
+  })();
 </script>
 {% endblock %}

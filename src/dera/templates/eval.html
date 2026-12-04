@@ -1,37 +1,41 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Evaluation{% endblock %}
 {% block styles %}
-  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:18px; }
-  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow); }
-  .tile .k { color:var(--muted); font-size:12.5px; } .tile .v { font-size:24px; font-weight:700; margin-top:4px; }
+  .tiles { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:14px; margin:18px 0 22px; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px; box-shadow:var(--shadow); }
+  .tile .icon-chip { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; margin-bottom:10px; background:var(--muted-bg); color:var(--ink-2); }
+  .tile.good .icon-chip { background:var(--ok-bg); color:var(--ok); } .tile.bad .icon-chip { background:var(--crit-bg); color:var(--crit); }
+  .tile .k { color:var(--muted); font-size:12.5px; } .tile .v { font-size:26px; font-weight:700; margin-top:2px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
   .tile.good .v { color:var(--ok); } .tile.bad .v { color:var(--crit); }
+  @media (max-width: 1100px) { .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
 {% endblock %}
 {% block content %}
-<div class="eyebrow">Quality check</div>
-<h1>Evaluation</h1>
-<div class="notice" style="margin-top:10px">Evaluation on a small, hand-labelled set of synthetic scenarios (fresh in-memory database each time). It shows the agent
+<div class="eyebrow rise">{{ ui.icon("chart") }} Quality check</div>
+<h1 class="rise">Evaluation</h1>
+<div class="notice rise rise-2" style="margin-top:10px">{{ ui.icon("info") }}<div>Evaluation on a small, hand-labelled set of synthetic scenarios (fresh in-memory database each time). It shows the agent
 behaves as specified on these cases; it is not evidence of real-world accuracy or business value. This page always uses the
-free deterministic demo provider; run <span class="mono">uv run dera eval</span> to evaluate a configured LLM provider.</div>
+free deterministic demo provider; run <span class="mono">uv run dera eval</span> to evaluate a configured LLM provider.</div></div>
 {% set t = report.totals %}
 <div class="tiles">
-  <div class="tile {{ 'good' if t.critical_missed == 0 else 'bad' }}"><div class="k">Critical exceptions missed</div><div class="v">{{ t.critical_missed }}</div><div class="small muted">{{ t.critical_detected }} detected</div></div>
-  <div class="tile {{ 'good' if t.false_alerts == 0 else 'bad' }}"><div class="k">False alerts</div><div class="v">{{ t.false_alerts }}</div></div>
-  <div class="tile {{ 'good' if t.outcomes_correct == t.runs else 'bad' }}"><div class="k">Outcomes correct</div><div class="v">{{ t.outcomes_correct }} / {{ t.runs }}</div></div>
-  <div class="tile {{ 'good' if t.option_constraint_violations == 0 else 'bad' }}"><div class="k">Option constraint violations</div><div class="v">{{ t.option_constraint_violations }}</div><div class="small muted">{{ t.options_checked }} options checked</div></div>
-  <div class="tile"><div class="k">Slowest change-to-alert</div><div class="v">{{ t.max_processing_ms }} ms</div><div class="small muted">{{ t.tool_calls }} tool calls · LLM ${{ t.llm_cost_usd }}</div></div>
+  <div class="tile rise rise-2 {{ 'good' if t.critical_missed == 0 else 'bad' }}"><div class="icon-chip">{{ ui.icon("alert", "ic-lg") }}</div><div class="k">Critical exceptions missed</div><div class="v">{{ t.critical_missed }}</div><div class="small muted">{{ t.critical_detected }} detected</div></div>
+  <div class="tile rise rise-3 {{ 'good' if t.false_alerts == 0 else 'bad' }}"><div class="icon-chip">{{ ui.icon("x", "ic-lg") }}</div><div class="k">False alerts</div><div class="v">{{ t.false_alerts }}</div><div class="small muted">findings not in labels</div></div>
+  <div class="tile rise rise-3 {{ 'good' if t.outcomes_correct == t.runs else 'bad' }}"><div class="icon-chip">{{ ui.icon("check", "ic-lg") }}</div><div class="k">Outcomes correct</div><div class="v">{{ t.outcomes_correct }} / {{ t.runs }}</div><div class="small muted">initial + re-check runs</div></div>
+  <div class="tile rise rise-4 {{ 'good' if t.option_constraint_violations == 0 else 'bad' }}"><div class="icon-chip">{{ ui.icon("scale", "ic-lg") }}</div><div class="k">Constraint violations</div><div class="v">{{ t.option_constraint_violations }}</div><div class="small muted">{{ t.options_checked }} options checked</div></div>
+  <div class="tile rise rise-5"><div class="icon-chip">{{ ui.icon("clock", "ic-lg") }}</div><div class="k">Slowest change-to-alert</div><div class="v">{{ t.max_processing_ms }} ms</div><div class="small muted">{{ t.tool_calls }} tool calls · LLM ${{ t.llm_cost_usd }}</div></div>
 </div>
-<section class="card">
-  <h2>Per scenario</h2>
-  <table>
-    <tr><th>Shipment</th><th>Phase</th><th>Outcome (expected)</th><th>Critical detected</th><th>Missed</th><th>False alerts</th>
-        <th>Workable confirmed</th><th>Infeasible withheld</th><th>Violations</th><th>Tool calls</th></tr>
-    {% for sid, s in report.scenarios.items() %}{% for phase in ["initial", "after_update"] %}{% set p = s[phase] %}
+<section class="card rise rise-4">
+  <div class="card-head"><h2>{{ ui.icon("layers", "ic-lg") }} Per scenario</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Shipment</th><th>Phase</th><th>Outcome (expected)</th><th>Critical detected</th><th>Missed</th><th>False alerts</th>
+        <th>Workable confirmed</th><th>Infeasible withheld</th><th>Violations</th><th>Tool calls</th></tr></thead>
+    <tbody>{% for sid, s in report.scenarios.items() %}{% for phase in ["initial", "after_update"] %}{% set p = s[phase] %}
     <tr><td><b>{{ sid }}</b></td><td>{{ phase.replace('_', ' ') }}</td>
-      <td><span class="pill tone-{{ 'ok' if p.outcome_ok else 'crit' }}">{{ '✓' if p.outcome_ok else '✕' }} {{ p.outcome }}</span><div class="small muted mono">{{ p.outcome_expected }}</div></td>
+      <td>{{ ui.pill('ok' if p.outcome_ok else 'crit', p.outcome) }}<div class="small muted mono" style="margin-top:3px">expected {{ p.outcome_expected }}</div></td>
       <td class="small mono">{{ p.critical_detected | join(", ") or "–" }}</td><td>{{ p.critical_missed | join(", ") or "–" }}</td>
       <td>{{ p.false_alerts | join(", ") or "–" }}</td><td>{{ p.expected_feasible_confirmed }}</td><td>{{ p.expected_infeasible_withheld }}</td>
       <td>{{ p.constraint_violations | length }}</td><td>{{ p.metrics.tool_calls }}</td></tr>
-    {% endfor %}{% endfor %}
-  </table>
+    {% endfor %}{% endfor %}</tbody>
+  </table></div>
 </section>
 {% endblock %}

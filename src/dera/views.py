@@ -44,6 +44,34 @@ MILESTONES = {
 SOON_DAYS = 5
 NO_DELAY, NO_COST = 999, 1e12
 
+# Route stages of an export shipment and the finding codes that put each one at risk.
+STAGES = (
+    ("production", "Production", "factory", {"LABEL_PLANT_MISMATCH", "CERT_PLANT_MISMATCH", "CONFLICTING_EVIDENCE"}),
+    (
+        "packaging",
+        "Packaging & label",
+        "package",
+        {
+            "LABEL_NOT_APPROVED",
+            "PACKAGING_LATE",
+            "PACKAGING_INVENTORY_AT_RISK",
+            "GTIN_IMPACT_UNDETERMINED",
+            "NEW_GTIN_REQUIRED",
+        },
+    ),
+    ("certificate", "Export certificate", "file", {"CERT_LEAD_TIME_INSUFFICIENT", "CERT_PLANT_MISMATCH"}),
+    ("departure", "Port & sailing", "anchor", set()),
+    ("market", "Destination market", "flag", {"PLANT_NOT_ON_EXPORT_LIST"}),
+)
+NOTICES = {
+    "ran": "Agent run complete.",
+    "decided": "Decision recorded. Nothing was executed; owners act in their own systems.",
+    "rechecked": "Re-checked against the updated records.",
+    "edited": "Saved as a new version and the agent re-ran.",
+    "emailed": "Email added and the agent re-ran.",
+    "reset": "Shipment data restored to the original synthetic records.",
+}
+
 
 def status_for(outcome: str | None) -> dict[str, str]:
     label, sentence, tone, icon = STATUS.get(outcome or "", (outcome or "Running", "", "muted", "…"))
@@ -96,21 +124,56 @@ def timeline_steps(option: dict[str, Any] | None, today: str) -> list[dict[str, 
     return steps
 
 
+def route_stages(findings: list[dict[str, Any]], shipment: dict[str, Any], suggested: dict | None) -> list[dict]:
+    """Health of each stage of the export route, derived from the finding codes."""
+    stages = []
+    for key, label, icon, codes in STAGES:
+        hits = [f for f in findings if f["code"] in codes]
+        tone = "crit" if any(f["severity"] == "critical" for f in hits) else ("warn" if hits else "ok")
+        if key == "departure" and findings:
+            moves = suggested is None or (suggested.get("delay_days") or 0) > 0
+            tone = "warn" if moves else "ok"
+        detail = {
+            "production": shipment.get("plant_id"),
+            "departure": shipment.get("etd"),
+            "market": shipment.get("destination"),
+        }.get(key)
+        note = (
+            ", ".join(sorted({f["title"] for f in hits}))
+            if hits
+            else ("Departure moves on every workable path" if tone == "warn" else "No issues found")
+        )
+        stages.append({"key": key, "label": label, "icon": icon, "tone": tone, "detail": detail, "note": note})
+    return stages
+
+
+def deadline_meter(days_to_etd: int | None, act_by_in_days: int | None) -> int | None:
+    """Where the act-by date falls between today (0%) and departure (100%)."""
+    if not days_to_etd or days_to_etd <= 0 or act_by_in_days is None:
+        return None
+    return max(0, min(100, round(act_by_in_days / days_to_etd * 100)))
+
+
 def run_view(run: dict[str, Any]) -> dict[str, Any]:
     result = run["result"]
     options = result.get("options", [])
     shipment = result.get("shipment") or {}
     suggested = suggested_option(options)
     findings = result.get("findings", [])
+    days_to_etd = days_until(shipment.get("etd"), run["sim_now"])
+    act_by_in_days = days_until(suggested["latest_action_date"], run["sim_now"]) if suggested else None
     return {
         "status": status_for(run.get("outcome")),
         "shipment": shipment,
-        "days_to_etd": days_until(shipment.get("etd"), run["sim_now"]),
+        "days_to_etd": days_to_etd,
         "suggested": suggested,
-        "act_by_in_days": days_until(suggested["latest_action_date"], run["sim_now"]) if suggested else None,
+        "act_by_in_days": act_by_in_days,
+        "meter": deadline_meter(days_to_etd, act_by_in_days),
         "timeline": timeline_steps(suggested, run["sim_now"]),
+        "stages": route_stages(findings, shipment, suggested),
         "critical": sum(1 for f in findings if f["severity"] == "critical"),
         "warnings": sum(1 for f in findings if f["severity"] != "critical"),
+        "workable": sum(1 for o in options if o["feasibility"] == FEASIBLE),
         "feasibility": {o["option_id"]: feasibility_for(o["feasibility"]) for o in options},
     }
 

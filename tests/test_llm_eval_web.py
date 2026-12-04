@@ -76,7 +76,8 @@ def test_web_flow_run_review_and_recheck(store, agent):
     assert client.get("/").status_code == 200
     page = client.post("/scenarios/A/run", follow_redirects=True)
     assert page.status_code == 200 and "Recovery options for human review" in page.text
-    run_id = str(page.url).rsplit("/", 1)[-1]
+    run_id = page.url.path.rsplit("/", 1)[-1]  # ignore ?notice= toast parameter
+    assert "Agent run complete" in page.text
     bad = client.post(
         f"/runs/{run_id}/decision",
         data={"decided_by": "Pat", "role": "QA", "decision": "select_option", "option_id": "produce_at_new_plant"},

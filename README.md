@@ -56,7 +56,8 @@ This writes [reports/eval_report.md](reports/eval_report.md) and `reports/eval_r
 | B | Certificate submission re-planned from Dec 4 to Dec 9 for a Dec 15 departure | `RECOVERABLE` (submit by Dec 7, start by Dec 4; "ask USDA to expedite" marked unsupported) | Submitted Dec 4 → `RESOLVED` |
 | C | Spanish artwork proofs slip; Legal not yet approved; old v4 film ($4,620) in stock; GTIN impact unknown | `HUMAN_DECISION_REQUIRED` (all options conditional or blocked) | Legal approves → `RECOVERABLE` via rush print |
 
-Walkthrough with screenshots: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+Walkthrough with screenshots: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). There is also a 51-second video:
+[docs/demo/demo_walkthrough.mp4](docs/demo/demo_walkthrough.mp4).
 
 ## Entering your own data (what-if input)
 

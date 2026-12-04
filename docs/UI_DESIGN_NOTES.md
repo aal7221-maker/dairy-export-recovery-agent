@@ -32,3 +32,20 @@ logistics and trade software. The sources below are public product pages and buy
 6. **History folded away.** The agent trace and audit log are collapsed and include a quick text filter.
 7. **Accessibility.** Status is shown by icon *and* text, not colour alone. The design has visible focus
    rings, labelled inputs, and enough colour contrast for body text.
+
+## Version 3 polish
+
+- **Route health strip.** Five stages (production, packaging and label, export certificate, port and sailing,
+  destination market) are coloured by the findings that hit them, so it is clear *where* the shipment breaks.
+  The dashboard shows the same five stages as bars.
+- **KPI strip and deadline meter.** The shipment header shows departure, act-by date, findings and workable
+  options. Dashboard cards show where the act-by date falls between today and departure.
+- **Milestone stepper.** The suggested path runs horizontally on wide screens and vertically on phones.
+- **Cards / Compare toggle** for recovery options, plus a search box and Needs action / On track filters on
+  the dashboard.
+- **SVG icon set** (inline, no external requests) instead of text glyphs.
+- **Light and dark themes.** The theme follows the system setting, with a toggle that is remembered.
+- **Confirmation toasts** after each action: run, decision, re-check, edit, email or reset.
+- **Craft details.** Layered shadows, `text-wrap: balance` on headings, tabular numerals, explicit
+  transitions (never `transition: all`), a subtle press scale on buttons, a one-shot staggered entrance that
+  is disabled under `prefers-reduced-motion`, and 40px minimum hit areas.
