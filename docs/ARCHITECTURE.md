@@ -11,7 +11,7 @@ flowchart LR
         S1[LLM chooses next<br/>read-only tools] --> S2[Validate tool name<br/>and args]
         S2 --> S3[Run tool,<br/>record id + version]
         S3 --> S4[LLM interprets emails<br/>into claims]
-        S4 --> S5[Verify quote is verbatim]
+        S4 --> S5[Verify quote is verbatim<br/>and supports the value]
         S5 --> S1
         S5 --> S6[Required-evidence checklist<br/>fills gaps / reports missing]
         S6 --> S7[Deterministic rules<br/>findings]
@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|
 | Source records + versions | `store.py` (`records` table), `data/scenarios` | Never updated in place; a change is a new `(record_id, version)` |
 | Rules + calculations | `bizdays.py`, `rules.py`, `options.py` | Pure deterministic code: field comparisons, business days, costs, feasibility |
-| LLM interpretation + tool selection | `llm.py` | Proposes only. Unknown tools are rejected, quotes must appear verbatim, and a checklist enforces required evidence |
+| LLM interpretation + tool selection | `llm.py`, `claims.py` | Proposes only. Unknown tools are rejected, quotes must appear verbatim and support the claimed value (`claims.py`), and a checklist enforces required evidence |
 | Agent run state + audit | `agent.py`, `store.py` (`runs`, `audit_log`) | Every tool call, claim, finding, option and stop is logged |
 | Human review + decision | `review.py`, `store.py` (`decisions`) | Only a human selects an option; blocked/unsupported options cannot be selected |
 
@@ -54,6 +54,12 @@ flowchart LR
   (`manual.py`). They are validated, attributed to a named person, never overwrite earlier versions, and
   trigger a re-run with a resolved/open/new diff. Values that would grant approval or eligibility are stored
   as `unverified`, and the rules ignore them for feasibility and dates. The agent itself still never writes.
+- **One simulated clock per shipment.** The simulated date starts at the scenario date and only moves
+  forward as updates are applied. Fresh runs, re-checks and what-if re-runs all use it, so dates and records
+  are never mixed from different points in time. Updates are appended as the next free version, so they never
+  collide with what-if edits.
+- **Selecting is not approving.** Recording a decision keeps every approval the option needs outstanding,
+  whatever role the reviewer typed.
 - **Read-only by construction.** The tool registry has no write, submit, book or send tools.
 - **Event source is simulated.** In a pilot, events would come from PLM/PIM change notifications, ERP/MES plan
   changes, or a mailbox watcher. The agent would read through APIs or exports of those systems rather than

@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from .bizdays import make_holidays, parse_date
+from .claims import verify_claim
 from .llm import LLM, LLMError
 from .models import Claim, Finding, Record
 from .options import generate_options
@@ -70,7 +71,7 @@ class RecoveryAgent:
     ) -> str:
         scenario = self.scenarios[scenario_id]
         trigger = trigger or scenario["event"]
-        now = now or parse_date(scenario["now"])
+        now = now or self.sim_date(scenario_id)
         run_id = self.store.create_run(scenario_id, trigger, now.isoformat(), self.llm.name, parent_run_id)
         started = time.perf_counter()
         usage_before = self.llm.usage.as_dict()
@@ -145,21 +146,33 @@ class RecoveryAgent:
         update = next_update(self.scenarios[scenario_id], self.store.applied_update_ids(scenario_id))
         if update is None:
             raise ValueError("No further simulated updates for this scenario")
-        self.store.apply_update(scenario_id, update)
+        stored = self.store.apply_update(scenario_id, update)
         self.store.audit(
             run_id, "monitor", "update_applied", {"update_id": update["update_id"], "label": update["label"]}
         )
-        refs = [{"record_id": r["record_id"], "version": r["version"]} for r in update["records"]]
         trigger = self._follow_up_trigger(
-            scenario_id, update["update_id"], update["received_at"], f"Re-check after update: {update['label']}.", refs
+            scenario_id,
+            update["update_id"],
+            update["received_at"],
+            f"Re-check after update: {update['label']}.",
+            stored,
         )
-        return self._rerun(run, scenario_id, trigger, parse_date(update["received_at"]))
+        return self._rerun(run, scenario_id, trigger, self.sim_date(scenario_id))
+
+    def sim_date(self, scenario_id: str) -> date:
+        """Current simulated date: the scenario start, moved forward by every applied update (never back)."""
+        scenario = self.scenarios[scenario_id]
+        applied = set(self.store.applied_update_ids(scenario_id))
+        dates = [parse_date(scenario["now"])] + [
+            parse_date(u["received_at"]) for u in scenario.get("updates", []) if u["update_id"] in applied
+        ]
+        return max(dates)
 
     def run_after_manual_input(self, scenario_id: str, record: Record, summary: str) -> str:
         """Re-run the scenario after a manual what-if edit, compared with the latest run (if any)."""
         runs = self.store.list_runs(scenario_id)
         parent = self.store.get_run(runs[0]["run_id"]) if runs else None
-        now = parse_date(parent["sim_now"]) if parent else parse_date(self.scenarios[scenario_id]["now"])
+        now = self.sim_date(scenario_id)
         if parent:
             self.store.audit(
                 parent["run_id"],
@@ -364,20 +377,6 @@ class _RunState:
                 if info["establishment_number"] == label.data.get("establishment_number"):
                     return plant_id
         return self.context.get("plant_id")
-
-
-def verify_claim(claim: Claim, message: Record) -> str | None:
-    """Deterministic guard against hallucinated LLM output. Returns a reason if rejected."""
-    if claim.quote not in message.data["body"]:
-        return "quote does not appear verbatim in the source message"
-    if claim.claim_type in ("maintenance_end_date", "artwork_proof_date"):
-        try:
-            parse_date(claim.value)
-        except ValueError:
-            return "value is not an ISO date"
-    if claim.claim_type in ("legal_review_business_days", "inventory_available") and not claim.value.isdigit():
-        return "value is not a whole number"
-    return None
 
 
 def _missing_evidence_findings(missing: list[str]) -> list[Finding]:

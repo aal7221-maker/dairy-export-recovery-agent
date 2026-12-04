@@ -81,7 +81,8 @@ def test_human_cannot_select_blocked_option_but_can_select_feasible_one(agent, s
         store, run_id, decided_by="Pat", role="QA", decision="select_option", option_id="revert_to_approved_plant"
     )
     assert store.get_run(run_id)["status"] == "DECISION_RECORDED"
-    assert result["outstanding_approvals"] and all(not a.startswith("QA") for a in result["outstanding_approvals"])
+    # Selecting an option is not an approval: QA's own sign-off stays outstanding even when QA selects.
+    assert "QA (plant/label consistency)" in result["outstanding_approvals"]
     with pytest.raises(ReviewError):
         record_decision(store, run_id, decided_by="Pat", role="QA", decision="hold_shipment")
 

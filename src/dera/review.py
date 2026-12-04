@@ -46,7 +46,9 @@ def record_decision(
             raise ReviewError("Choose one of the listed options")
         if option["feasibility"] in (BLOCKED, UNSUPPORTED):
             raise ReviewError(f"Option '{option_id}' is {option['feasibility']} and cannot be selected")
-        outstanding = [a for a in option["approvals_required"] if not a.startswith(role)]
+        # Selecting an option is not an approval, and the reviewer's role is self-declared, so every
+        # approval the option needs stays outstanding until it is given in the owning system.
+        outstanding = list(option["approvals_required"])
         # A conditional option can be chosen, but its unmet conditions stay on record as outstanding.
         outstanding += [f"Condition: {c}" for c in option.get("conditions", [])]
     store.add_decision(run_id, decided_by.strip(), role, decision, option_id, comment.strip(), outstanding)

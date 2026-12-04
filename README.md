@@ -11,7 +11,8 @@ On a change event the agent:
 
 1. **Gathers evidence.** It chooses read-only tools and reads versioned records: order, production plan,
    label, export list, certificate request, lead times, emails and so on.
-2. **Interprets emails** into typed claims. Every quote is checked to appear verbatim in the source.
+2. **Interprets emails** into typed claims. Every quote must appear verbatim in the source *and* must itself
+   state the claimed date, number, plant or action; anything else is rejected and shown to the reviewer.
 3. **Detects broken commitments** with deterministic rules, such as a plant ≠ label ≠ export list mismatch,
    a certificate lead time that misses departure, or packaging that will arrive late.
 4. **Computes feasibility** from explicit business-day lead times and lists recovery options. Each option has

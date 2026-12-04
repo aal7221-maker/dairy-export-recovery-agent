@@ -93,13 +93,28 @@ class Store:
             ),
         )
 
-    def apply_update(self, scenario_id: str, update: dict[str, Any]) -> None:
+    def apply_update(self, scenario_id: str, update: dict[str, Any]) -> list[dict[str, Any]]:
+        """Store an update's records as new versions and return the (record_id, version) actually stored.
+
+        An update may carry a version number that a manual what-if edit already used. Versions are
+        append-only, so the update is stored as the next free version instead of colliding.
+        """
+        stored = []
         with self.conn:
             for rec in update["records"]:
-                self._insert_record(scenario_id, rec)
+                version = max(rec["version"], self._latest_version(scenario_id, rec["record_id"]) + 1)
+                self._insert_record(scenario_id, {**rec, "version": version})
+                stored.append({"record_id": rec["record_id"], "version": version})
             self.conn.execute(
                 "INSERT INTO applied_updates VALUES (?,?,?)", (scenario_id, update["update_id"], _now_iso())
             )
+        return stored
+
+    def _latest_version(self, scenario_id: str, record_id: str) -> int:
+        row = self.conn.execute(
+            "SELECT MAX(version) AS v FROM records WHERE scenario_id=? AND record_id=?", (scenario_id, record_id)
+        ).fetchone()
+        return row["v"] or 0
 
     def applied_update_ids(self, scenario_id: str) -> list[str]:
         rows = self.conn.execute("SELECT update_id FROM applied_updates WHERE scenario_id=?", (scenario_id,))

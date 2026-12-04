@@ -12,7 +12,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .agent import RecoveryAgent
-from .bizdays import parse_date
 from .cli import build
 from .config import load_settings
 from .evaluation import evaluate
@@ -55,9 +54,8 @@ def create_app(store: Store | None = None, agent: RecoveryAgent | None = None) -
         return scenarios[sid]
 
     def _sim_date(sid: str) -> date:
-        """Simulated 'today' for a scenario: that of its latest run, else the scenario start."""
-        runs = store.list_runs(sid)
-        return parse_date(runs[0]["sim_now"] if runs else scenarios[sid]["now"])
+        """Simulated 'today' for a scenario; the same clock the agent uses for every run."""
+        return agent.sim_date(sid)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
