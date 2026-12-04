@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+from pathlib import Path
 
 from .agent import RecoveryAgent
 from .config import PROJECT_ROOT, load_settings
@@ -92,8 +94,8 @@ def main(argv: list[str] | None = None) -> None:
         # Fresh in-memory store: evaluation reloads scenarios and must not wipe the user's runs or edits.
         eval_agent = RecoveryAgent(Store(":memory:"), agent.llm, scenarios)
         report = evaluate(eval_agent.store, eval_agent, settings.data_dir / "eval" / "labels.json")
-        out = PROJECT_ROOT / "reports"
-        out.mkdir(exist_ok=True)
+        out = Path(os.environ.get("DERA_REPORTS_DIR", PROJECT_ROOT / "reports"))
+        out.mkdir(parents=True, exist_ok=True)
         (out / "eval_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         (out / "eval_report.md").write_text(render_markdown(report), encoding="utf-8")
         print(render_markdown(report))

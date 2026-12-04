@@ -6,12 +6,12 @@
 {% block title %}{{ v.status.label }} · {{ run.run_id }}{% endblock %}
 {% block nav_extra %}
   <div class="nav-label" style="margin-top:14px">On this page</div>
-  {% if v.timeline %}<a href="#path">Suggested path</a>{% endif %}
-  <a href="#findings">Findings</a>
-  {% if r.options %}<a href="#options">Options</a>{% endif %}
-  <a href="#decision">Decision</a>
-  <a href="#whatif">What-if input</a>
-  <a href="#history">How the agent got here</a>
+  {% if v.timeline %}<a class="page-link" href="#path">Suggested path</a>{% endif %}
+  <a class="page-link" href="#findings">Findings</a>
+  {% if r.options %}<a class="page-link" href="#options">Options</a>{% endif %}
+  <a class="page-link" href="#decision">Decision</a>
+  <a class="page-link" href="#whatif">What-if input</a>
+  <a class="page-link" href="#history">How the agent got here</a>
 {% endblock %}
 {% block styles %}
   .crumbs { font-size:12.5px; color:var(--muted); margin-bottom:10px; } .crumbs a { color:var(--muted); }
@@ -23,7 +23,12 @@
   .banner-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
   .layout { display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:18px; align-items:start; }
   .rail { position:sticky; top:16px; }
-  @media (max-width: 1180px) { .layout { grid-template-columns:1fr; } .rail { position:static; } }
+  @media (max-width: 1180px) { .layout { grid-template-columns:minmax(0, 1fr); } .rail { position:static; } }
+  @media (max-width: 700px) {
+    .hero { grid-template-columns:minmax(0, 1fr); } .countdown { text-align:left; }
+    .options { grid-template-columns:minmax(0, 1fr); }
+    .timeline li { flex-direction:column; gap:0; }
+  }
 
   .timeline { list-style:none; margin:6px 0 0; padding:0; position:relative; }
   .timeline::before { content:""; position:absolute; left:11px; top:6px; bottom:6px; width:2px; background:var(--line-2); }

@@ -16,6 +16,14 @@
   .ship .actions { padding:14px 16px 14px 0; display:flex; flex-direction:column; gap:8px; align-items:stretch; justify-content:center; min-width:170px; }
   .sid { font-family:var(--mono); font-size:11.5px; background:var(--muted-bg); border:1px solid var(--muted-line); border-radius:6px; padding:1px 6px; color:var(--ink-2); }
   .soon { color:var(--crit); font-weight:600; }
+  @media (max-width: 700px) {
+    .page-head { flex-wrap:wrap; align-items:flex-start; }
+    .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .tile .v { font-size:20px; }
+    .ship { grid-template-columns:6px minmax(0, 1fr); }
+    .ship .actions { grid-column:2; flex-direction:row; flex-wrap:wrap; min-width:0; padding:0 14px 14px 0; }
+    .ship .actions form { flex:1 1 140px; } .ship .actions a.btn { flex:1 1 140px; }
+  }
 {% endblock %}
 {% block content %}
 <div class="notice">All shipments here are <b>synthetic</b> and describe a fictional company; they are not events at Lactalis or anywhere

@@ -22,6 +22,7 @@ def cli_db(tmp_path, monkeypatch):
     db = tmp_path / "cli.db"
     monkeypatch.setenv("DERA_DB", str(db))
     monkeypatch.setenv("DERA_LLM_PROVIDER", "demo")
+    monkeypatch.setenv("DERA_REPORTS_DIR", str(tmp_path / "reports"))  # keep tests from rewriting tracked reports
     return db
 
 
